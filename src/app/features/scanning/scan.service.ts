@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { SupabaseService } from '../../core/supabase/supabase.service';
+import { urlRecorrido } from '../../core/util/recorridos';
 import {
   Profile,
   Property,
@@ -106,6 +107,10 @@ export class ScanService {
    * en el orden deseado; una lista vacía deja la propiedad sin recorridos.
    */
   async saveTours(propertyId: string, urls: string[]): Promise<void> {
+    // Antes de borrar nada: una URL no permitida no llega a la base.
+    const clean = urls.map((u) => u.trim()).filter(Boolean);
+    if (clean.some((u) => !urlRecorrido(u))) throw new Error('URL de recorrido no permitida');
+
     // Si el borrado falla, no se inserta: se duplicarían los recorridos.
     const { error: errBorrado } = await this.sb
       .from('property_media')
@@ -114,7 +119,6 @@ export class ScanService {
       .eq('media_type', 'tour_3d');
     if (errBorrado) throw errBorrado;
 
-    const clean = urls.map((u) => u.trim()).filter(Boolean);
     if (clean.length) {
       const { error } = await this.sb.from('property_media').insert(
         clean.map((embed_url, i) => ({

@@ -23,6 +23,15 @@
 @use '@angular/material' as mat;
 @use './theme/m3-theme' as m3;
 
+/* Fuentes servidas por el propio sitio (Fontsource, versiones variables), no
+   por Google Fonts: así la IP del visitante no viaja a Google (Ley 25 de
+   Quebec) y no hay que abrir conexión con dos dominios más antes de pintar.
+   Sin extensión, Sass incluye el CSS y Angular copia los woff2 al build. El
+   navegador solo descarga los subconjuntos que la página usa (unicode-range). */
+@use '@fontsource-variable/cormorant-garamond/wght' as serif-normal;
+@use '@fontsource-variable/cormorant-garamond/wght-italic' as serif-italic;
+@use '@fontsource-variable/manrope/wght' as sans;
+
 @include mat.core();
 
 :root {
@@ -108,8 +117,8 @@
   --pill: 999px;
 
   /* — Familias — */
-  --serif: 'Cormorant Garamond', 'Cormorant', Georgia, 'Times New Roman', serif;
-  --font: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --serif: 'Cormorant Garamond Variable', 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font: 'Manrope Variable', 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   /* — Tamaños (móvil/táctil) — */
   --fs-micro: 11px;    /* etiquetas en mayúsculas espaciadas */

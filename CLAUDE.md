@@ -13,12 +13,25 @@ extracted from the scan itself. A 3D scanning service is also offered to propert
 - `npm start` / `ng serve` — dev server at `http://localhost:4200` (development config, no optimization, source maps).
 - `npm run build` / `ng build` — production build to `dist/rentaree-quebec-canada-a18-v01` (production is the default configuration).
 - `npm run watch` — incremental development build with `--watch`.
-- `npm test` / `ng test` — unit tests via Karma + Jasmine in Chrome. Run a single spec with a fdescribe/fit focus or `ng test --include='**/name.spec.ts'`. Karma watches by default; from an agent shell use `ng test --watch=false --browsers=ChromeHeadless` so it exits. Note: no `.spec.ts` files exist yet.
+- `npm test` / `ng test` — unit tests via Karma + Jasmine in Chrome, watching. Run a single spec with a
+  fdescribe/fit focus or `ng test --include='**/name.spec.ts'`.
+- `npm run test:ci` — the same tests once, in `ChromeHeadlessCI` (headless, `--no-sandbox`, defined in
+  [karma.conf.js](karma.conf.js)). Use this one from an agent shell: it exits.
+- `node scripts/verificar-i18n.mjs` — checks the translations (see i18n below).
 - Scaffolding: `ng generate component features/<area>/<name>` (project prefix is `app`).
 
 **After any change, run `ng build` and fix the errors before considering the task done.** There is no linter
-configured, so the compiler is the only automated check; the production build also fails on bundle budgets
+configured, so the compiler is the main automated check; the production build also fails on bundle budgets
 (initial > 1 MB, component styles > 10 kB — worth knowing before adding a heavy dependency).
+
+**Tests and CI (since 2026-12-22).**
+- The specs cover the pure helpers and the rules that are easy to break unnoticed: `rutaVolver()`, the guards, the
+  tour allowlist, `saveDimensions()`/`saveTours()` (against a fake Supabase client), `layoutRooms()`, the date
+  adapter, the formatting and the scanner panel's two save buttons.
+- Every push to `main` and every pull request runs
+  [.github/workflows/ci.yml](.github/workflows/ci.yml): the translation check, `ng build` and `npm run test:ci`, on
+  Node 22.
+- CI does not deploy, and a failing run does not stop a deploy: deploying is Vercel's job (see Hosting).
 
 ## Architecture
 
@@ -74,7 +87,7 @@ for>`, and the contact and "Se connecter" links do the same. The auth screen the
   `PropertyService` already knows which columns to ask for. On the initial navigation it also sends a deactivated
   account to `/auth` (it used to be `authGuard`'s job on `/mapa`) and applies the Google `volver`.
 - [core/models/database.types.ts](src/app/core/models/database.types.ts) — hand-written interfaces mirroring the Supabase schema (`Profile`, `Property`, `PropertyMedia`, `PropertyDimension`, `ScanRequest`) and union string types (`UserRole`, `PropertyType`, `PropertyStatus`, etc.). Keep these in sync with the DB manually.
-- [core/util/](src/app/core/util/) — `format.ts` (`formatCAD()`, `formatNumber()`, `formatDate()`, `formatDateTime()`, `formatDateParts()`, `buildAddress()`), `geocoding.service.ts` (Nominatim), `safe-url.pipe.ts` (3D embed allowlist), `motion.ts` (lazy `motion`, see below), `maplibre-css.ts` (on-demand MapLibre stylesheet, see below), `local-date-adapter.ts` (imported only by `material.routes.ts`, see the visual system), `errors.ts`,
+- [core/util/](src/app/core/util/) — `format.ts` (`formatCAD()`, `formatNumber()`, `formatDate()`, `formatDateTime()`, `formatDateParts()`, `buildAddress()`), `geocoding.service.ts` (Nominatim), `recorridos.ts` (`urlRecorrido()`, the 3D tour allowlist) and `safe-url.pipe.ts` (the iframe gate that applies it), `motion.ts` (lazy `motion`, see below), `maplibre-css.ts` (on-demand MapLibre stylesheet, see below), `local-date-adapter.ts` (imported only by `material.routes.ts`, see the visual system), `errors.ts`,
   `fotos-perfil.service.ts` (profile photo in Storage, shared by `/perfil` and the admin dialog; see Storage),
   `imagenes.ts` (re-encoding before upload, see Storage), `distancia.ts` (`distanceKm()`, haversine).
 - **Supabase errors (`PostgrestError`, `StorageError`) are plain objects, not `Error` instances** — an `instanceof Error` check drops them silently. Services `throw error` as-is; components' `catch` blocks read the text with `errorMessage(e, fallback)` from [errors.ts](src/app/core/util/errors.ts) and put it in `errorText`.
@@ -124,11 +137,20 @@ A **deactivated** account is turned away with `auth.errors.deactivated`, whichev
 - **Real security lives in RLS, not in the guards.** Guards are UX only. Every operation must be safe
   even if someone calls the Supabase API directly. The `role` column on `profiles` is protected by a
   trigger: only an admin can change it.
-- **3D walkthrough URLs are allowlisted** (Matterport, Kuula, Polycam) both when saving and when
-  rendering. The two lists are separate and must change together: `TOUR_HOST` (regex) in
-  [scanner-dashboard.component.ts](src/app/features/scanning/scanner-dashboard.component.ts) validates on
-  save, `ALLOWED` in [safe-url.pipe.ts](src/app/core/util/safe-url.pipe.ts) gates the iframe. Angular blocks
-  external iframe `[src]` by design — do not blanket-bypass it.
+- **3D walkthrough URLs are allowlisted** (Matterport, Kuula, Polycam), in one place:
+  `urlRecorrido()` in [recorridos.ts](src/app/core/util/recorridos.ts).
+  - It accepts only `https:`, with no user or password, on a listed host or a subdomain of one.
+  - It is applied when saving (the scanner's field validator and `ScanService.saveTours()`, before its DELETE) and
+    again when rendering: [safe-url.pipe.ts](src/app/core/util/safe-url.pipe.ts) gates the iframe, and `tourEmbed()`
+    ignores any other URL, so it gets no 3D badge and no "Ouvrir la visite" link.
+  - **Requiring `https:` is what stops an XSS.** The pipe marks the URL as trusted for an iframe, and an iframe
+    whose `src` is `javascript://matterport.com/%0a…` runs its code with the page's origin, which can read the
+    session in `localStorage` (checked in Chrome on 2026-12-22). Until 2026-12-22 the pipe checked only the host.
+  - The database is not known to restrict `property_media.embed_url`, so the render-time check is what protects
+    visitors. Restricting it in the database (a `CHECK`, and `tour_3d` writes reserved to the assigned scanner or an
+    admin) is pending; see the Supabase section.
+  - Angular blocks external iframe `[src]` by design — do not blanket-bypass it. A template binds the pipe's
+    result only inside `@if (url | safeTourUrl; as src)`, never binds `null` to `[src]`.
 - Roles: **Cliente** (default on sign-up) → **Escáner** → **Administrador**.
 - **Browsing is public; acting needs a session** (requirement of 2026-12-07):
   - The Carte vivante, the listing and a property's page are seen without signing in: the `disponible` listings,
@@ -264,6 +286,14 @@ datepicker locale in sync with the language.
 
 **Type and size:**
 - Cormorant Garamond (`--serif`) is for headings, prices and KPI figures; Manrope (`--font`) is for the UI.
+- **The fonts are served by the site itself, not by Google Fonts** (since 2026-12-22), so the visitor's IP never
+  reaches Google (Quebec's Law 25) and no extra connections are opened before the first paint.
+  - They are the variable versions from Fontsource (`@fontsource-variable/cormorant-garamond`, with its italic, and
+    `@fontsource-variable/manrope`), `@use`d without extension at the top of `styles.scss`. The build copies the
+    woff2 files to `/media/`, and the browser downloads only the subsets a page uses (about 100 kB in latin).
+  - Their family names end in " Variable", so the tokens name those first. The Material theme takes the tokens too
+    (`brand-family: var(--serif)`, `plain-family: var(--font)` in `_m3-theme.scss`): a bare `'Manrope'` there would
+    match no loaded font and fall back to the system font.
 - Sizes are mobile-first in `--fs-*`. Under `(min-width: 960px) and (pointer: fine)` they switch to the
   reference's exact desktop scale (13.5px base). On touch, body text is 15px and inputs 16px, because iOS
   zooms the page below 16px.
@@ -306,7 +336,7 @@ datepicker locale in sync with the language.
 - **Live regions pre-exist.** A `role=status`/`role=alert` element created in the same change-detection
   pass as its text is usually not announced. The container always exists, and only its content sits inside
   the `@if`. `.msg:empty { display: none }` relies on Angular stripping whitespace-only text nodes.
-- **Long saves** (the form, the scanner's "save and complete") show errors inline in that persistent
+- **Long saves** (the form, the scanner's two save buttons) show errors inline in that persistent
   `role=alert`.
 - **Writes with no confirm button** (the admin's assign-scanner and change-role) must acknowledge
   success with a `MatSnackBar`, which announces through its own live region.
@@ -441,12 +471,15 @@ serves `public/`).
   missing translation is easy to miss — after adding keys, add them to **all three** files.
 
 **Adding a key:** pick a semantic path (`property.form.postalCode`, never a number or the Spanish text),
-add it to `fr.json`, `en.json` and `es.json`, and use `t('…')` in the template. To verify nothing is
-missing, extract every `t('…')` literal from `src/app` and check it resolves in all three JSON files, and
-that the three files have identical key sets. Some keys are built at runtime from enum values
-(`t('roles.' + role)`, `scan.status.*`, `property.status.*`, `property.types.*`, `common.languages.*`,
-`landing.quotes.<q>.*`): a literal scan reports those prefixes as missing, so adding an enum value means
-adding its subkey by hand in all three files.
+add it to `fr.json`, `en.json` and `es.json`, and use `t('…')` in the template. Then run
+`node scripts/verificar-i18n.mjs` (CI runs it too).
+- It checks that the three files have identical key sets.
+- It checks that every key written as a literal in `src/app` resolves to a text in all three. A literal counts as a
+  key when it has dots and its first segment is a section of `fr.json`, so `errorKey.set(…)`, `labelKey` and route
+  titles are covered too.
+- Some keys are built at runtime from enum values (`t('roles.' + role)`, `scan.status.*`, `property.status.*`,
+  `property.types.*`, `common.languages.*`, `landing.quotes.<q>.*`). The script can't see those, so adding an enum
+  value means adding its subkey by hand in all three files.
 
 ## Quebec market
 
@@ -499,9 +532,17 @@ Vercel project `rentaree` (`prj_9mIf6WBO45gZJ6z5OHnTCQyuEQJv`) in the team **"em
   `Permissions-Policy` (geolocation only for the app itself, which the listing's "Près de moi" uses), and a CSP that only sets
   `frame-ancestors`, `base-uri`, `object-src` and `form-action`.
   - It doesn't restrict where scripts, styles or images load from yet. A full CSP has to allow Supabase (https and
-    wss), OpenFreeMap, Nominatim, Google Fonts, Google avatars, the Matterport/Kuula/Polycam iframes and thumbnails,
-    and MapLibre's `blob:` workers. Angular's critical-CSS inlining also needs an inline `onload` handler. Test it in
-    the browser before deploying it.
+    wss), OpenFreeMap, Nominatim, Google avatars, the Matterport/Kuula/Polycam iframes and thumbnails, and MapLibre's
+    `blob:` workers. Angular's critical-CSS inlining also needs an inline `onload` handler. Test it in the browser
+    before deploying it.
+  - A `script-src` without `'unsafe-inline'` would also block `javascript:` URLs, a second line of defence behind
+    `urlRecorrido()`.
+- **Cache.** Files whose name carries the build hash (`main-`, `polyfills-`, `chunk-` and `styles-XXXXXXXX.js/.css`,
+  and everything under `/media/`) are served `public, max-age=31536000, immutable` (rules in `vercel.json`, since
+  2026-12-22). Everything else keeps Vercel's default (`max-age=0, must-revalidate`): `index.html`, the
+  translations and the unhashed `/maplibre.css` must be revalidated.
+  - The `source` patterns use `path-to-regexp` 6, as Vercel does. Before changing one, test it with that version:
+    a wrong pattern either misses the files or caches an unhashed one for a year.
   - Don't restrict `gyroscope`, `accelerometer`, `fullscreen` or `xr-spatial-tracking` in `Permissions-Policy`:
     the 3D tour iframe receives them through its `allow` attribute.
 - **Search engines.** `public/robots.txt` keeps account and management pages out of the index, and
@@ -513,7 +554,20 @@ Vercel project `rentaree` (`prj_9mIf6WBO45gZJ6z5OHnTCQyuEQJv`) in the team **"em
 
 ## Supabase
 
-Project ref `tynndbmnxeuhqasyppnq`. URL and anon key are committed in [environment.ts](src/environments/environment.ts) / [environment.development.ts](src/environments/environment.development.ts) (the anon key is public by design; rely on Row Level Security for authorization). When changing tables, update both the DB and `database.types.ts`.
+Project ref `tynndbmnxeuhqasyppnq`.
+- **No MCP access since the ownership change (2026-12-22).** The Supabase MCP connector sees only "mynhar's Org",
+  which has no projects, and refuses this project ("You do not have permission"). Probably the project moved to
+  another organization, like the Vercel project and the repository. Until the connector's account is given access,
+  nothing on the database can be changed or checked from here: migrations, policies, advisors, the
+  `admin-usuarios` deploy.
+- Pending database work from the 2026-12 review:
+  - a `CHECK` on `property_media.embed_url`, and `tour_3d` and `property_dimensions` writes reserved to the
+    assigned scanner or an admin (see the tour allowlist);
+  - a trigger that recomputes `properties.area` from the rooms;
+  - transactional RPCs for `saveDimensions()`/`saveTours()`/`assignScanner()`;
+  - the migrations pulled into git (`supabase db pull` to `supabase/migrations/`).
+
+URL and anon key are committed in [environment.ts](src/environments/environment.ts) / [environment.development.ts](src/environments/environment.development.ts) (the anon key is public by design; rely on Row Level Security for authorization). When changing tables, update both the DB and `database.types.ts`.
 
 Tables: `profiles`, `properties`, `property_media`, `property_dimensions`, `scan_requests`, `expediente_counters`.
 Realtime publication (`supabase_realtime`): `properties`, `property_media`, `scan_requests` (migration
@@ -717,6 +771,12 @@ screen became:
   - A KPI strip (next visit, to do, done).
   - Disclosure cards with a calendar tile for each visit.
   - Material fields for tours and rooms; tour-host errors show under the field and take focus.
+  - A saved tour from a host that is not allowed is not drawn: its card says why and keeps its remove button.
+  - Two save buttons (2026-12-22): "Enregistrer et terminer" also marks the visit `completado`; "Enregistrer sans
+    terminer" leaves its status as it was, for a scan finished another day. The second shows only while the visit
+    is `solicitado` or `agendado`. The pressed button shows the progress; the other stays disabled.
+  - Saving without completing is not a hidden draft: the rooms and tours are visible on the listing as soon as they
+    are saved, because they don't depend on the visit's status. A real draft would need a database change.
   - A determinate progress bar while uploading, and a snackbar acknowledgment.
 - **Admin:**
   - A KPI strip, and `mat-tab-group` with `mat-table` (sticky first column; stacked cards on mobile).

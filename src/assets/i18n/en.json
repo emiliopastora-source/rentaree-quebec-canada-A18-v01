@@ -601,9 +601,11 @@
       "totalLabel": "Total area"
     },
     "save": "Save and complete",
+    "saveDraft": "Save without completing",
     "saving": "Saving…",
     "uploading": "Uploading photos {{done}}/{{total}}…",
     "saved": "Saved. It's now on the listing.",
+    "savedDraft": "Saved. The visit stays open, and what you saved is already on the listing.",
     "viewProperty": "View listing",
     "errors": {
       "tourHost": "The link must be from Matterport, Kuula or Polycam.",

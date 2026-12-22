@@ -1,5 +1,5 @@
 import { Component, ElementRef, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
-import { FormControl, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormControl, FormsModule, ReactiveFormsModule, ValidationErrors } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -15,6 +15,7 @@ import { PhotoPickerComponent } from '../properties/shared/photo-picker.componen
 import { PropertyMapComponent } from '../properties/quebec-city/property-map.component';
 import { AppHeaderComponent } from '../../core/layout/app-header.component';
 import { SafeTourUrlPipe } from '../../core/util/safe-url.pipe';
+import { urlRecorrido } from '../../core/util/recorridos';
 import { Property, PropertyMedia, ScanStatus } from '../../core/models/database.types';
 import { buildAddress, formatDateParts, formatDateTime, formatNumber } from '../../core/util/format';
 import { errorMessage } from '../../core/util/errors';
@@ -22,11 +23,13 @@ import { aparecer } from '../../core/util/motion';
 import { scanStatusChip, scanStatusKey } from './scan-status';
 
 /**
- * Hosts permitidos para el recorrido 3D al GUARDAR. Espejo de ALLOWED en
- * core/util/safe-url.pipe.ts, que es quien deja pasar el iframe al PINTAR:
- * las dos listas cambian juntas.
+ * El campo de recorrido acepta solo URLs de los sitios permitidos, con la misma
+ * regla que aplica el pipe al pintar (urlRecorrido, en core/util/recorridos.ts).
+ * Vacío es válido: el campo es para añadir, no obligatorio.
  */
-const TOUR_HOST = /^https:\/\/([\w-]+\.)*(matterport\.com|kuula\.co|poly\.cam)\//;
+function validarRecorrido(c: AbstractControl<string>): ValidationErrors | null {
+  return !c.value.trim() || urlRecorrido(c.value) ? null : { recorrido: true };
+}
 
 @Component({
   selector: 'app-scanner-dashboard',
@@ -175,9 +178,15 @@ const TOUR_HOST = /^https:\/\/([\w-]+\.)*(matterport\.com|kuula\.co|poly\.cam)\/
                           <div class="tours">
                             @for (tour of tours(); track $index) {
                               <figure class="tour">
-                                <iframe [src]="tour.embed_url | safeTourUrl"
-                                  [title]="t('scanner.tour.frame', { n: $index + 1 })"
-                                  allow="xr-spatial-tracking; fullscreen" allowfullscreen loading="lazy"></iframe>
+                                <!-- Un recorrido guardado de un sitio no permitido no se
+                                     pinta: se explica, y se puede quitar. -->
+                                @if (tour.embed_url | safeTourUrl; as src) {
+                                  <iframe [src]="src"
+                                    [title]="t('scanner.tour.frame', { n: $index + 1 })"
+                                    allow="xr-spatial-tracking; fullscreen" allowfullscreen loading="lazy"></iframe>
+                                } @else {
+                                  <p class="msg msg--error tour__no">{{ t('scanner.errors.tourHost') }}</p>
+                                }
                                 <button mat-icon-button type="button" class="tour__del" (click)="removeTour($index)"
                                   [attr.aria-label]="t('scanner.tour.remove', { n: $index + 1 })"
                                   [matTooltip]="t('scanner.tour.remove', { n: $index + 1 })">
@@ -297,8 +306,10 @@ const TOUR_HOST = /^https:\/\/([\w-]+\.)*(matterport\.com|kuula\.co|poly\.cam)\/
                             <mat-progress-bar mode="indeterminate" [attr.aria-label]="t('scanner.saving')" />
                           }
                         }
-                        <button mat-flat-button type="button" (click)="save(r)" [disabled]="busy()">
-                          @if (busy()) {
+                        <!-- El botón pulsado dice qué está haciendo; el otro queda
+                             desactivado con su texto de siempre. -->
+                        <button mat-flat-button type="button" (click)="save(r, true)" [disabled]="busy()">
+                          @if (guardando() === 'terminar') {
                             @if (uploaded(); as u) {
                               {{ t('scanner.uploading', { done: u.done, total: u.total }) }}
                             } @else {
@@ -308,6 +319,21 @@ const TOUR_HOST = /^https:\/\/([\w-]+\.)*(matterport\.com|kuula\.co|poly\.cam)\/
                             {{ t('scanner.save') }}
                           }
                         </button>
+                        <!-- Guardar a medias sin cerrar la visita. Una visita ya
+                             terminada no lo necesita: guardar la deja terminada. -->
+                        @if (r.status === 'solicitado' || r.status === 'agendado') {
+                          <button mat-stroked-button type="button" (click)="save(r, false)" [disabled]="busy()">
+                            @if (guardando() === 'seguir') {
+                              @if (uploaded(); as u) {
+                                {{ t('scanner.uploading', { done: u.done, total: u.total }) }}
+                              } @else {
+                                {{ t('scanner.saving') }}
+                              }
+                            } @else {
+                              {{ t('scanner.saveDraft') }}
+                            }
+                          </button>
+                        }
                         <a mat-stroked-button [routerLink]="['/propiedad', r.property_id]">{{ t('scanner.viewProperty') }}</a>
                       </div>
                     }
@@ -401,6 +427,8 @@ const TOUR_HOST = /^https:\/\/([\w-]+\.)*(matterport\.com|kuula\.co|poly\.cam)\/
     .tours { display: grid; gap: var(--s3); }
     .tour { position: relative; aspect-ratio: 16 / 9; border-radius: var(--r-sm); overflow: hidden; border: 1px solid var(--line); background: var(--linen); }
     .tour iframe { width: 100%; height: 100%; border: 0; display: block; }
+    /* Deja sitio al botón de quitar, arriba a la derecha. */
+    .tour__no { margin: var(--s4); padding-right: 48px; }
     .tour__del { position: absolute; top: 6px; right: 6px; z-index: 2; background: var(--scrim); color: var(--ink); }
     .tour-add { display: grid; gap: var(--s2); align-items: start; }
     .tour-add__btn { height: 48px; }
@@ -479,7 +507,9 @@ export class ScannerDashboardComponent implements OnInit {
   readonly dims = signal<DimensionInput[]>([]);
   readonly photos = signal<PropertyMedia[]>([]);
   readonly uploaded = signal<{ done: number; total: number } | null>(null);
-  readonly busy = signal(false);
+  /** Qué botón se pulsó: «terminar» cierra la visita, «seguir» la deja abierta. */
+  readonly guardando = signal<'terminar' | 'seguir' | null>(null);
+  readonly busy = computed(() => this.guardando() !== null);
   /** Mapa de ubicación ampliado (solo hay una visita abierta a la vez). */
   readonly mapBig = signal(false);
 
@@ -493,7 +523,7 @@ export class ScannerDashboardComponent implements OnInit {
    * URL del recorrido que se está por añadir. La validación del host vive en
    * el control para que el error salga bajo el campo (mat-error, anunciado).
    */
-  readonly tourCtrl = new FormControl('', { nonNullable: true, validators: [Validators.pattern(TOUR_HOST)] });
+  readonly tourCtrl = new FormControl('', { nonNullable: true, validators: [validarRecorrido] });
 
   /** Visitas pendientes (ni terminadas ni canceladas). */
   readonly pendingCount = computed(
@@ -691,19 +721,25 @@ export class ScannerDashboardComponent implements OnInit {
     }
   }
 
-  async save(r: ScanRequestFull): Promise<void> {
+  /**
+   * Guarda recorridos, fotos y piezas. Con `terminar` marca además la visita
+   * como completada; sin él la deja como estaba, para seguir otro día. Lo
+   * guardado se ve en la ficha en los dos casos: las piezas y los recorridos
+   * no dependen del estado de la visita.
+   */
+  async save(r: ScanRequestFull, terminar: boolean): Promise<void> {
     this.clearError();
     // Lo que quede escrito en el campo también se guarda, si es válido.
     if (!this.tourValid()) return;
 
-    this.busy.set(true);
+    this.guardando.set(terminar ? 'terminar' : 'seguir');
     try {
       // Todos los recorridos (los guardados/añadidos + el que quede en el campo).
       // saveTours() es delete-then-insert: hay que mandar el conjunto completo.
       const urls = [...this.tours().map((t) => t.embed_url), this.tourCtrl.value]
         .map((u) => u.trim())
         .filter(Boolean);
-      if (urls.some((u) => !TOUR_HOST.test(u))) {
+      if (urls.some((u) => !urlRecorrido(u))) {
         this.errorKey.set('scanner.errors.tourHost');
         return;
       }
@@ -726,15 +762,15 @@ export class ScannerDashboardComponent implements OnInit {
 
       // También delete-then-insert; recalcula properties.area como la suma.
       await this.svc.saveDimensions(r.property_id, this.dims());
-      await this.svc.updateStatus(r.id, 'completado');
+      if (terminar) await this.svc.updateStatus(r.id, 'completado');
 
-      this.snack.open(this.i18n.translate('scanner.saved'));
+      this.snack.open(this.i18n.translate(terminar ? 'scanner.saved' : 'scanner.savedDraft'));
       await this.load();
     } catch (e) {
       this.showError(e, 'scanner.errors.save');
     } finally {
       this.uploaded.set(null);
-      this.busy.set(false);
+      this.guardando.set(null);
     }
   }
 

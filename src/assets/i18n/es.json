@@ -601,9 +601,11 @@
       "totalLabel": "Superficie total"
     },
     "save": "Guardar y completar",
+    "saveDraft": "Guardar sin completar",
     "saving": "Guardando…",
     "uploading": "Subiendo fotos {{done}}/{{total}}…",
     "saved": "Guardado. Ya aparece en la ficha.",
+    "savedDraft": "Guardado. La visita sigue abierta, y lo guardado ya aparece en la ficha.",
     "viewProperty": "Ver ficha",
     "errors": {
       "tourHost": "El enlace debe ser de Matterport, Kuula o Polycam.",

@@ -601,9 +601,11 @@
       "totalLabel": "Superficie totale"
     },
     "save": "Enregistrer et terminer",
+    "saveDraft": "Enregistrer sans terminer",
     "saving": "Enregistrement…",
     "uploading": "Téléversement des photos {{done}}/{{total}}…",
     "saved": "Enregistré. C'est visible sur la fiche.",
+    "savedDraft": "Enregistré. La visite reste ouverte, et ce qui est enregistré est déjà visible sur la fiche.",
     "viewProperty": "Voir la fiche",
     "errors": {
       "tourHost": "Le lien doit provenir de Matterport, Kuula ou Polycam.",

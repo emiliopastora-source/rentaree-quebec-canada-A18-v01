@@ -148,9 +148,12 @@ $_tertiary: map.merge(map.get($_palettes, tertiary), $_rest);
 
 // Cormorant Garamond para títulos (display/headline/title-large: títulos de
 // diálogo incluidos) y Manrope para todo lo demás, igual que la referencia.
+// Van por los tokens --serif y --font de styles.scss: las fuentes las sirve el
+// propio sitio con otro nombre de familia ('… Variable'), y así el tema de
+// Material sigue la misma pila de fuentes que el resto de la app.
 $_typography: (
-  brand-family: 'Cormorant Garamond',
-  plain-family: 'Manrope',
+  brand-family: var(--serif),
+  plain-family: var(--font),
   bold-weight: 700,
   medium-weight: 600,
   regular-weight: 400,

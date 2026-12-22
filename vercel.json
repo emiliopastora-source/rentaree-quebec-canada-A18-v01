@@ -16,6 +16,14 @@
           "value": "camera=(), microphone=(), payment=(), usb=(), geolocation=(self)"
         }
       ]
+    },
+    {
+      "source": "/(main|polyfills|chunk|styles)-([A-Z0-9]{8})\\.(js|css)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    },
+    {
+      "source": "/media/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
     }
   ]
 }

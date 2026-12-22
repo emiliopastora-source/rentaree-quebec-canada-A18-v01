@@ -14,6 +14,7 @@ import { scanStatusChip, scanStatusKey } from '../../scanning/scan-status';
 import { AppHeaderComponent } from '../../../core/layout/app-header.component';
 import { PropertyMapComponent } from '../quebec-city/property-map.component';
 import { PropertyCardComponent } from '../shared/property-card.component';
+import { tourEmbed } from '../shared/property-media';
 import { FloorModelComponent } from './floor-model.component';
 import { SafeTourUrlPipe } from '../../../core/util/safe-url.pipe';
 import { propertyTypeKey } from '../../../core/config/constants';
@@ -545,10 +546,11 @@ export class PropertyDetailComponent implements OnInit {
       .filter((u): u is string => !!u);
   });
 
-  /** Recorrido 3D embebido (Matterport). */
-  readonly tourUrl = computed(
-    () => this.property()?.property_media.find((m) => m.media_type === 'tour_3d')?.embed_url ?? null,
-  );
+  /** Recorrido 3D embebido, solo si es de un sitio permitido (también va al enlace «Ouvrir»). */
+  readonly tourUrl = computed(() => {
+    const p = this.property();
+    return p ? tourEmbed(p) : null;
+  });
 
   readonly planUrl = computed(() => {
     const m = this.property()?.property_media.find((x) => x.media_type === 'floor_plan');

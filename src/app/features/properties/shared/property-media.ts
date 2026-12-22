@@ -1,4 +1,5 @@
 import { PropertyCard } from '../property.service';
+import { urlRecorrido } from '../../../core/util/recorridos';
 
 /**
  * Miniatura pública de un tour Matterport a partir de su URL de modelo
@@ -12,7 +13,7 @@ export function matterportThumb(embedUrl: string | null | undefined): string | n
     if (!u.hostname.endsWith('matterport.com')) return null;
     const id = u.searchParams.get('m');
     return id
-      ? `https://my.matterport.com/api/v1/player/models/${id}/thumb?width=720&dimensions=1x1`
+      ? `https://my.matterport.com/api/v1/player/models/${encodeURIComponent(id)}/thumb?width=720&dimensions=1x1`
       : null;
   } catch {
     return null;
@@ -27,9 +28,17 @@ export function photoPaths(p: Pick<PropertyCard, 'property_media'>): string[] {
     .map((m) => m.storage_path as string);
 }
 
-/** URL embebida del recorrido 3D, si existe. */
+/**
+ * URL embebida del primer recorrido 3D válido, si existe. Una URL que no es de
+ * un sitio permitido (urlRecorrido) se ignora: no da la insignia 3D ni cuenta
+ * como escaneo, porque la base no garantiza que la haya puesto un escáner.
+ */
 export function tourEmbed(p: Pick<PropertyCard, 'property_media'>): string | null {
-  return (p.property_media ?? []).find((m) => m.media_type === 'tour_3d')?.embed_url ?? null;
+  for (const m of p.property_media ?? []) {
+    const url = m.media_type === 'tour_3d' ? urlRecorrido(m.embed_url) : null;
+    if (url) return url;
+  }
+  return null;
 }
 
 /** Habitaciones medidas en el escaneo 3D (0 = todavía sin escanear). */

@@ -1,0 +1,36 @@
+# Comprobaciones de cada push a main y de cada pull request: traducciones,
+# build de producción (que también falla si se pasan los presupuestos) y tests.
+# No despliega: el despliegue lo hace Vercel.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  comprobar:
+    name: Traducciones, build y tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          # Angular 18 admite Node 18.19, 20.11 y 22.
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Traducciones (fr, en, es)
+        run: node scripts/verificar-i18n.mjs
+      - name: Build de producción
+        run: npx ng build
+      - name: Tests unitarios
+        run: npm run test:ci
