@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, inject, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { AuthService } from '../auth/auth.service';
@@ -28,7 +28,6 @@ import { BrandComponent } from './brand.component';
  */
 @Component({
   selector: 'app-header',
-  standalone: true,
   imports: [
     RouterLink, RouterLinkActive, TranslocoDirective,
     LanguageSwitcherComponent, BrandComponent, AvatarComponent,
@@ -140,6 +139,7 @@ import { BrandComponent } from './brand.component';
       </nav>
     </ng-container>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     .top {
       position: sticky; top: 0; z-index: var(--z-top);

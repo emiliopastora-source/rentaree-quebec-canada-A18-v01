@@ -10,6 +10,7 @@ import {
   input,
   signal,
   viewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -55,7 +56,6 @@ function numeroDeUrl(v: string | null): number | null {
 
 @Component({
   selector: 'app-quebec-city',
-  standalone: true,
   imports: [
     RouterLink,
     NgTemplateOutlet,
@@ -260,6 +260,7 @@ function numeroDeUrl(v: string | null): number | null {
     </main>
     </ng-container>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     :host { display: flex; flex-direction: column; height: 100dvh; }
     /* La barra inferior de móvil (app-header) es fija: se descuenta su alto. */
@@ -277,7 +278,7 @@ function numeroDeUrl(v: string | null): number | null {
     }
     .search { flex: 1 1 0; min-width: 0; }
     .search__i { width: 18px; height: 18px; margin: 0 2px 0 10px; color: var(--ink3); }
-    .view { flex: none; --mat-standard-button-toggle-height: 44px; }
+    .view { flex: none; --mat-button-toggle-height: 44px; }
     .view .i { width: 17px; height: 17px; vertical-align: -4px; }
     .view__t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     @media (min-width: 1600px) {
@@ -288,7 +289,7 @@ function numeroDeUrl(v: string | null): number | null {
       flex: 0 0 calc(100% + 2 * var(--gutter)); min-width: 0; display: flex; align-items: center; gap: var(--s2);
       overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
       margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter);
-      --mdc-chip-container-height: 36px; --mdc-outlined-button-container-height: 36px;
+      --mat-chip-container-height: 36px; --mat-button-outlined-container-height: 36px;
     }
     .quick::-webkit-scrollbar { display: none; }
     .quick mat-chip-listbox { flex: none; }
@@ -306,7 +307,7 @@ function numeroDeUrl(v: string | null): number | null {
     @media (min-width: 760px) {
       .quick { flex: 1 1 auto; margin: 0; padding: 0; }
       .meta { flex: 0 0 auto; margin-left: auto; }
-      .view { --mat-standard-button-toggle-height: 40px; }
+      .view { --mat-button-toggle-height: 40px; }
     }
     @media (min-width: 1024px) {
       .tools { flex-wrap: nowrap; }

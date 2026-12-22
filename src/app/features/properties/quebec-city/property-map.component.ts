@@ -8,6 +8,7 @@ import {
   input,
   output,
   viewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import maplibregl from 'maplibre-gl';
 import { PropertyCard } from '../property.service';
@@ -26,6 +27,7 @@ const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
   // Sin encapsulación: hay que vestir el DOM que crea MapLibre (pins, controles).
   encapsulation: ViewEncapsulation.None,
   template: `<div #map class="pm-map"></div>`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     app-property-map { display: block; position: relative; height: 100%; background: var(--linen); }
     .pm-map { position: absolute; inset: 0; }

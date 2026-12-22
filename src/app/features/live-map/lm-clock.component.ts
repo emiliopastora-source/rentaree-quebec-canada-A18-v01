@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, ChangeDetectionStrategy } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -12,7 +12,6 @@ import { ModoLuz, RelojMapa, Velocidad, fechaHoy, horaDe } from './reloj';
  */
 @Component({
   selector: 'app-lm-clock',
-  standalone: true,
   imports: [NgTemplateOutlet, TranslocoDirective, MatTooltipModule],
   template: `
     <div class="top glass" role="group" *transloco="let t" [attr.aria-label]="t('liveMap.clock.label')">
@@ -77,6 +76,7 @@ import { ModoLuz, RelojMapa, Velocidad, fechaHoy, horaDe } from './reloj';
       }
     </ng-template>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     :host { display: block; }
     .top { display: flex; align-items: center; gap: 14px; padding: 7px 10px 7px 20px; border-radius: var(--pill); }

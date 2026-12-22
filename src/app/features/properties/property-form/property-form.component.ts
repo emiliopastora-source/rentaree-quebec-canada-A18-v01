@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, input, signal, viewChild } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
   FormBuilder,
@@ -34,7 +34,6 @@ import { MatSelectModule } from '@angular/material/select';
 
 @Component({
   selector: 'app-property-form',
-  standalone: true,
   host: { '(window:beforeunload)': 'alCerrarPestana($event)' },
   imports: [
     ReactiveFormsModule, RouterLink, TranslocoDirective,
@@ -264,6 +263,7 @@ import { MatSelectModule } from '@angular/material/select';
     </main>
     </ng-container>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     :host { display: block; }
     .page { max-width: 820px; padding-bottom: var(--s6); }
@@ -282,10 +282,10 @@ import { MatSelectModule } from '@angular/material/select';
     .scan {
       padding: var(--s4); border-radius: var(--r); background: var(--slate-soft);
       border: 1px solid rgb(79 107 133 / 0.35);
-      --mdc-checkbox-selected-icon-color: var(--slate-ink);
-      --mdc-checkbox-selected-focus-icon-color: var(--slate-ink);
-      --mdc-checkbox-selected-hover-icon-color: var(--slate-ink);
-      --mdc-checkbox-selected-pressed-icon-color: var(--slate-ink);
+      --mat-checkbox-selected-icon-color: var(--slate-ink);
+      --mat-checkbox-selected-focus-icon-color: var(--slate-ink);
+      --mat-checkbox-selected-hover-icon-color: var(--slate-ink);
+      --mat-checkbox-selected-pressed-icon-color: var(--slate-ink);
     }
     .scan strong { display: block; color: var(--ink); font-size: var(--fs-base); }
     .scan span { display: block; color: var(--ink2); font-size: var(--fs-sm); margin-top: 2px; }

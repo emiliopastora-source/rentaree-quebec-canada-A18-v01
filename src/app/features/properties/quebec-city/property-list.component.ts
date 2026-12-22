@@ -1,4 +1,4 @@
-import { Component, ElementRef, effect, input, output, viewChildren } from '@angular/core';
+import { Component, ElementRef, effect, input, output, viewChildren, ChangeDetectionStrategy } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { PropertyCard } from '../property.service';
 import { PropertyCardComponent } from '../shared/property-card.component';
@@ -6,7 +6,6 @@ import { aparecer } from '../../../core/util/motion';
 
 @Component({
   selector: 'app-property-list',
-  standalone: true,
   imports: [PropertyCardComponent, TranslocoDirective],
   template: `
     <ng-container *transloco="let t">
@@ -39,6 +38,7 @@ import { aparecer } from '../../../core/util/motion';
       }
     </ng-container>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     :host { display: block; }
     .grid { display: grid; gap: var(--s3); padding: var(--s4) var(--gutter) var(--s6); }

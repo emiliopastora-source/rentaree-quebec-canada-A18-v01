@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output } from '@angular/core';
+import { Component, computed, inject, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { LanguageService, LOCALES } from '../../core/i18n/language.service';
 import { DIA_FIN, DIA_INICIO, RelojMapa, horaDe } from './reloj';
@@ -18,7 +18,6 @@ const pct = (min: number) => Math.max(0, Math.min(100, ((min - DIA_INICIO) / SPA
  */
 @Component({
   selector: 'app-lm-timeline',
-  standalone: true,
   imports: [TranslocoDirective],
   template: `
     <section class="tl glass" *transloco="let t" [attr.aria-label]="t('liveMap.tl.label')">
@@ -59,6 +58,7 @@ const pct = (min: number) => Math.max(0, Math.min(100, ((min - DIA_INICIO) / SPA
       <p class="sr-only">{{ t('liveMap.tl.sun', { rise: salida(), set: puesta() }) }}</p>
     </section>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     :host { display: block; }
     .tl { padding: 6px 12px 4px; border-radius: 16px; }

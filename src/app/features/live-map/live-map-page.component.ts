@@ -7,6 +7,7 @@ import {
   inject,
   signal,
   viewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
 import type { RealtimeChannel, RealtimePostgresChangesPayload } from '@supabase/supabase-js';
@@ -62,7 +63,6 @@ let canales = 0;
  */
 @Component({
   selector: 'app-live-map-page',
-  standalone: true,
   imports: [
     TranslocoDirective, MatTooltipModule, AppHeaderComponent, LiveMapComponent,
     LmRailComponent, LmClockComponent, LmTodayComponent, LmSheetComponent, LmTimelineComponent,
@@ -178,6 +178,7 @@ let canales = 0;
       </main>
     </ng-container>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     :host { display: block; }
     .lm {

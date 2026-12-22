@@ -1,9 +1,4 @@
-import {
-  ENVIRONMENT_INITIALIZER,
-  EnvironmentInjector,
-  effect,
-  inject,
-} from '@angular/core';
+import { EnvironmentInjector, effect, inject, provideEnvironmentInitializer } from '@angular/core';
 import { Routes } from '@angular/router';
 import { Dialog } from '@angular/cdk/dialog';
 import { DateAdapter, provideNativeDateAdapter } from '@angular/material/core';
@@ -45,15 +40,11 @@ export const MATERIAL_ROUTES: Routes = [
       MatDialog,
       { provide: MAT_SNACK_BAR_DEFAULT_OPTIONS, useValue: { duration: 4000, horizontalPosition: 'center', verticalPosition: 'bottom' } },
       // Calendarios (datepicker) en el idioma activo, y que lo sigan al cambiarlo.
-      {
-        provide: ENVIRONMENT_INITIALIZER,
-        multi: true,
-        useValue: () => {
-          const adapter = inject(DateAdapter);
-          const lang = inject(LanguageService).lang;
-          effect(() => adapter.setLocale(LOCALES[lang()]), { injector: inject(EnvironmentInjector) });
-        },
-      },
+      provideEnvironmentInitializer(() => {
+        const adapter = inject(DateAdapter);
+        const lang = inject(LanguageService).lang;
+        effect(() => adapter.setLocale(LOCALES[lang()]), { injector: inject(EnvironmentInjector) });
+      }),
     ],
     // title: clave de traducción (la traduce TituloTraducidoStrategy).
     children: [

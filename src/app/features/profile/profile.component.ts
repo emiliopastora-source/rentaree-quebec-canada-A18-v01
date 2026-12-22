@@ -1,5 +1,6 @@
 import {
   Component, DestroyRef, ElementRef, Injector, afterNextRender, effect, inject, signal, viewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -62,7 +63,6 @@ function repiteNueva(c: AbstractControl): ValidationErrors | null {
  */
 @Component({
   selector: 'app-profile',
-  standalone: true,
   imports: [
     ReactiveFormsModule, TranslocoDirective, AppHeaderComponent, AvatarComponent,
     MatButtonModule, MatCheckboxModule, MatFormFieldModule, MatInputModule, MatProgressBarModule,
@@ -243,6 +243,7 @@ function repiteNueva(c: AbstractControl): ValidationErrors | null {
     </main>
     </ng-container>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     .page { padding-bottom: var(--s7); }
     .cols { display: grid; gap: var(--s4); align-items: start; max-width: 1080px; }

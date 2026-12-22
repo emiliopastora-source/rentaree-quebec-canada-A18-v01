@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -70,7 +70,6 @@ function generarPassword(): string {
  */
 @Component({
   selector: 'app-user-dialog',
-  standalone: true,
   imports: [
     ReactiveFormsModule, MatDialogModule, MatButtonModule, MatFormFieldModule, MatInputModule,
     MatSelectModule, TranslocoDirective, AvatarComponent,
@@ -232,6 +231,7 @@ function generarPassword(): string {
       </mat-dialog-actions>
     </ng-container>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     .who { display: flex; align-items: center; gap: var(--s3); margin-bottom: var(--s4); }
     .who__t { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-width: 0; }

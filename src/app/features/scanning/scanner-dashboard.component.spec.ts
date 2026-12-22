@@ -2,7 +2,6 @@ import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { AuthService } from '../../core/auth/auth.service';
 import { AppHeaderComponent } from '../../core/layout/app-header.component';
@@ -76,7 +75,6 @@ describe('ScannerDashboardComponent: guardar', () => {
       ],
       providers: [
         provideRouter([]),
-        provideNoopAnimations(),
         { provide: ScanService, useValue: scan },
         { provide: PropertyService, useValue: { listPhotos: () => Promise.resolve([]) } },
         { provide: AuthService, useValue: {} },

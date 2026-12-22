@@ -24,8 +24,8 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          # Angular 18 admite Node 18.19, 20.11 y 22.
-          node-version: 22
+          # Angular 22 exige Node ^22.22.3 o ^24.15; Vercel compila con 24.x.
+          node-version: 24
           cache: npm
       - run: npm ci
       - name: Traducciones (fr, en, es)

@@ -1,4 +1,4 @@
-import { Component, OnDestroy, inject } from '@angular/core';
+import { Component, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Meta } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
@@ -12,7 +12,6 @@ import { AppHeaderComponent } from '../../core/layout/app-header.component';
  */
 @Component({
   selector: 'app-no-encontrada',
-  standalone: true,
   imports: [RouterLink, TranslocoDirective, MatButtonModule, AppHeaderComponent],
   template: `
     <ng-container *transloco="let t">
@@ -28,6 +27,7 @@ import { AppHeaderComponent } from '../../core/layout/app-header.component';
       </main>
     </ng-container>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     .nf {
       min-height: calc(100dvh - var(--top) - env(safe-area-inset-top, 0px));

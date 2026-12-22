@@ -1,5 +1,6 @@
 import {
   Component, ElementRef, Injector, OnInit, afterNextRender, computed, inject, signal, viewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
@@ -26,7 +27,6 @@ type View = 'fotos' | 'tour' | 'maqueta' | 'plano';
 
 @Component({
   selector: 'app-property-detail',
-  standalone: true,
   imports: [
     RouterLink,
     SafeTourUrlPipe,
@@ -363,6 +363,7 @@ type View = 'fotos' | 'tour' | 'maqueta' | 'plano';
     }
     </ng-container>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     :host { display: block; }
     .state { padding-block: var(--s7); text-align: center; color: var(--ink3); }

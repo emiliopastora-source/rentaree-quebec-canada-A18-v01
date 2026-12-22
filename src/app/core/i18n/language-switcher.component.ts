@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { LanguageService, LANGUAGES } from './language.service';
 import { AppLanguage } from '../models/database.types';
@@ -11,7 +11,6 @@ import { AppLanguage } from '../models/database.types';
  */
 @Component({
   selector: 'app-language-switcher',
-  standalone: true,
   imports: [TranslocoDirective],
   template: `
     <div class="langs" *transloco="let t" role="group" [attr.aria-label]="t('common.language')">
@@ -27,6 +26,7 @@ import { AppLanguage } from '../models/database.types';
       }
     </div>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     .langs {
       display: inline-flex; align-items: center; gap: 2px; padding: 3px;

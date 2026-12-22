@@ -10,6 +10,7 @@ import {
   output,
   untracked,
   viewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import maplibregl from 'maplibre-gl';
 import { PropertyCard } from '../properties/property.service';
@@ -50,6 +51,7 @@ const SOL_FIJO: Record<Fase, { acimut: number; polar: number }> = {
   standalone: true,
   encapsulation: ViewEncapsulation.None,
   template: `<div #map class="lv-map"></div>`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     app-live-map { display: block; position: absolute; inset: 0; background: var(--linen); }
     .lv-map { position: absolute; inset: 0; }

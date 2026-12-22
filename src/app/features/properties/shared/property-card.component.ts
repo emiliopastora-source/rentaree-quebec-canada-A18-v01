@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -14,7 +14,6 @@ import { matterportThumb, photoPaths, tourEmbed as recorridoDe } from './propert
  */
 @Component({
   selector: 'app-property-card',
-  standalone: true,
   imports: [RouterLink, TranslocoDirective],
   template: `
     <article class="pc" [class.pc--sel]="selected()" [class.pc--grid]="layout() === 'grid'"
@@ -107,6 +106,7 @@ import { matterportThumb, photoPaths, tourEmbed as recorridoDe } from './propert
       </div>
     </article>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     :host { display: block; height: 100%; }
     .pc {

@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
@@ -40,7 +40,6 @@ const ACUSES: Record<UserDialogResult, string> = {
 
 @Component({
   selector: 'app-admin',
-  standalone: true,
   imports: [
     RouterLink, TranslocoDirective, AppHeaderComponent, AvatarComponent,
     MatButtonModule, MatButtonToggleModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatTableModule, MatTabsModule,
@@ -359,6 +358,7 @@ const ACUSES: Record<UserDialogResult, string> = {
     </main>
     </ng-container>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     :host { display: block; min-height: 100dvh; }
     .page { padding-bottom: var(--s7); display: flex; flex-direction: column; gap: var(--s4); }

@@ -6,6 +6,7 @@ import {
   input,
   output,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { MatButtonModule } from '@angular/material/button';
@@ -42,7 +43,6 @@ interface RejectedFile {
  */
 @Component({
   selector: 'app-photo-picker',
-  standalone: true,
   imports: [TranslocoDirective, MatButtonModule],
   template: `
     <ng-container *transloco="let t">
@@ -113,6 +113,7 @@ interface RejectedFile {
     }
     </ng-container>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     :host { display: block; }
     .drop {

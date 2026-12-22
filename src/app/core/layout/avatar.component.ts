@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, ChangeDetectionStrategy } from '@angular/core';
 import { Profile } from '../models/database.types';
 import { SupabaseService } from '../supabase/supabase.service';
 
@@ -28,6 +28,7 @@ export type PerfilAvatar = Pick<Profile, 'first_name' | 'last_name' | 'avatar_pa
       {{ iniciales() }}
     }
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     :host {
       display: inline-grid; place-items: center; flex: none;
@@ -70,7 +71,7 @@ export class AvatarComponent {
     effect(() => {
       this.url();
       this.fallo.set(false);
-    }, { allowSignalWrites: true });
+    });
   }
 }
 

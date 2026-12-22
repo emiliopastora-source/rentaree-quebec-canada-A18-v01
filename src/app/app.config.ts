@@ -1,13 +1,6 @@
-import {
-  ApplicationConfig,
-  ENVIRONMENT_INITIALIZER,
-  inject,
-  isDevMode,
-  provideZoneChangeDetection,
-} from '@angular/core';
+import { ApplicationConfig, inject, isDevMode, provideZoneChangeDetection, provideEnvironmentInitializer } from '@angular/core';
 import { TitleStrategy, provideRouter, withComponentInputBinding } from '@angular/router';
-import { provideHttpClient } from '@angular/common/http';
-import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideTransloco } from '@jsverse/transloco';
 
 import { routes } from './app.routes';
@@ -21,10 +14,9 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes, withComponentInputBinding()),
     // El title de cada ruta es una clave: se traduce y sigue al idioma activo.
     { provide: TitleStrategy, useClass: TituloTraducidoStrategy },
-    provideHttpClient(),
-    // Asíncrono: el código de animaciones se descarga aparte, sin engordar el
-    // paquete inicial (la landing no usa Material).
-    provideAnimationsAsync(),
+    provideHttpClient(withXhr()),
+    // Sin provideAnimationsAsync(): desde la v20 Material anima con CSS y no
+    // necesita @angular/animations, y la app anima con motion (core/util/motion.ts).
     // Los providers de Material (fechas, campos, avisos) viven en
     // material.routes.ts para no meter Material en el paquete inicial.
     provideTransloco({
@@ -44,6 +36,6 @@ export const appConfig: ApplicationConfig = {
     // landing), su constructor cambiaría el idioma activo en plena creación de
     // esa vista; Transloco la volvería a pintar a medio crear y la landing en
     // francés fallaba.
-    { provide: ENVIRONMENT_INITIALIZER, multi: true, useValue: () => inject(LanguageService) },
+    provideEnvironmentInitializer(() => inject(LanguageService)),
   ],
 };

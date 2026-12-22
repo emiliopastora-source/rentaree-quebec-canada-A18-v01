@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal, ChangeDetectionStrategy } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
   FormBuilder,
@@ -19,7 +19,6 @@ import { PHONE_PATTERN } from '../../core/config/constants';
 // publicar o editar si sigue faltando (perfilCompletoGuard).
 @Component({
   selector: 'app-complete-profile',
-  standalone: true,
   imports: [
     ReactiveFormsModule, RouterLink, TranslocoDirective,
     MatButtonModule, MatFormFieldModule, MatInputModule, AppHeaderComponent,
@@ -49,6 +48,7 @@ import { PHONE_PATTERN } from '../../core/config/constants';
       </div>
     </main>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     .page {
       min-height: calc(100dvh - var(--top) - env(safe-area-inset-top, 0px));

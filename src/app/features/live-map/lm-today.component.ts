@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output } from '@angular/core';
+import { Component, computed, inject, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { PropertyCard, PropertyService } from '../properties/property.service';
@@ -23,7 +23,6 @@ const DURACION_VISITA = 90;
  */
 @Component({
   selector: 'app-lm-today',
-  standalone: true,
   imports: [RouterLink, TranslocoDirective],
   template: `
     <section class="today glass" aria-labelledby="lm-today-h" *transloco="let t">
@@ -107,6 +106,7 @@ const DURACION_VISITA = 90;
       }
     </section>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     :host { display: block; }
     .today { border-radius: 18px; padding: 14px; }

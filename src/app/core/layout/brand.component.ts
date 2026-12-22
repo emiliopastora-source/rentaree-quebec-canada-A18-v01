@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, input, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 
@@ -9,7 +9,6 @@ import { TranslocoDirective } from '@jsverse/transloco';
  */
 @Component({
   selector: 'app-brand',
-  standalone: true,
   imports: [RouterLink, TranslocoDirective],
   template: `
     <a class="brand" [routerLink]="link()" *transloco="let t">
@@ -27,6 +26,7 @@ import { TranslocoDirective } from '@jsverse/transloco';
       </span>
     </a>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     .brand {
       display: inline-flex; align-items: center; gap: 11px;

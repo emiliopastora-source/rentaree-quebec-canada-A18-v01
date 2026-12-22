@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { MatButtonModule } from '@angular/material/button';
@@ -30,7 +30,6 @@ const CHIP: Record<PropertyStatus, string> = {
  */
 @Component({
   selector: 'app-lm-sheet',
-  standalone: true,
   imports: [RouterLink, TranslocoDirective, MatButtonModule],
   template: `
     @if (property(); as p) {
@@ -145,6 +144,7 @@ const CHIP: Record<PropertyStatus, string> = {
       </section>
     }
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     :host { display: block; }
     .sh {

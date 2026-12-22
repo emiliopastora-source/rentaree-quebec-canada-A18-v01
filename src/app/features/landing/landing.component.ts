@@ -6,6 +6,7 @@ import {
   effect,
   signal,
   viewChildren,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
@@ -31,7 +32,6 @@ const SALAS = [
  */
 @Component({
   selector: 'app-landing',
-  standalone: true,
   imports: [RouterLink, TranslocoDirective, AppHeaderComponent, BrandComponent],
   host: { '[class.reveal-ready]': 'revealReady()' },
   template: `
@@ -239,6 +239,7 @@ const SALAS = [
       </footer>
     </ng-container>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     :host { display: block; }
     /* Las anclas (#escaneo…) quedan bajo la barra fija, no tapadas por ella. */
@@ -441,7 +442,7 @@ export class LandingComponent implements OnDestroy {
       if (!this.io || !els.length) return;
       for (const el of els) this.io.observe(el.nativeElement as Element);
       this.revealReady.set(true);
-    }, { allowSignalWrites: true });
+    });
   }
 
   /** "4,20 × 5,10 m" en el idioma activo. */

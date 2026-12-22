@@ -13,6 +13,7 @@ import {
   signal,
   untracked,
   viewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { MatButtonModule } from '@angular/material/button';
@@ -97,7 +98,6 @@ const WALL_H = 1.1; // corte en planta a 1,10 m, como una maqueta de arquitecto
 
 @Component({
   selector: 'app-floor-model',
-  standalone: true,
   // El lienzo lo crea three fuera de la plantilla: sin encapsulación.
   encapsulation: ViewEncapsulation.None,
   imports: [TranslocoDirective, MatButtonModule, MatButtonToggleModule, MatTooltipModule],
@@ -174,6 +174,7 @@ const WALL_H = 1.1; // corte en planta a 1,10 m, como una maqueta de arquitecto
       <p class="fm__note">{{ t('property.model.note') }}</p>
     </ng-container>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     .fm { display: flex; flex-direction: column; gap: var(--s2); }
     .fm__stage {

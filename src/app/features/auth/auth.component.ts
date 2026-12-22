@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   FormBuilder,
@@ -40,7 +40,6 @@ interface ErrorAuth {
 
 @Component({
   selector: 'app-auth',
-  standalone: true,
   imports: [
     ReactiveFormsModule, TranslocoDirective,
     MatButtonModule, MatFormFieldModule, MatInputModule, MatTabsModule,
@@ -177,6 +176,7 @@ interface ErrorAuth {
       </main>
     </div>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     /* Bajo la barra común: ocupa el resto de la pantalla. */
     .auth { min-height: calc(100dvh - var(--top) - env(safe-area-inset-top, 0px)); display: grid; grid-template-rows: auto 1fr; }
@@ -247,15 +247,12 @@ export class AuthComponent {
   constructor() {
     // Una cuenta desactivada que AuthService acaba de rechazar (al entrar, al
     // volver de Google o con la app abierta) llega aquí con su motivo.
-    effect(
-      () => {
-        if (this.auth.cuentaDesactivada()) {
-          this.errorText.set(null);
-          this.errorKey.set('auth.errors.deactivated');
-        }
-      },
-      { allowSignalWrites: true },
-    );
+    effect(() => {
+      if (this.auth.cuentaDesactivada()) {
+        this.errorText.set(null);
+        this.errorKey.set('auth.errors.deactivated');
+      }
+    });
   }
 
   readonly loginForm: FormGroup = this.fb.group({

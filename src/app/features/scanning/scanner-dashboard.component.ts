@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, OnInit, computed, effect, inject, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { AbstractControl, FormControl, FormsModule, ReactiveFormsModule, ValidationErrors } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -33,7 +33,6 @@ function validarRecorrido(c: AbstractControl<string>): ValidationErrors | null {
 
 @Component({
   selector: 'app-scanner-dashboard',
-  standalone: true,
   imports: [
     FormsModule, ReactiveFormsModule, RouterLink,
     MatButtonModule, MatFormFieldModule, MatInputModule, MatProgressBarModule, MatTooltipModule,
@@ -347,6 +346,7 @@ function validarRecorrido(c: AbstractControl<string>): ValidationErrors | null {
     </main>
     </ng-container>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     :host { display: block; min-height: 100dvh; }
     .page { max-width: 960px; padding-bottom: var(--s7); }

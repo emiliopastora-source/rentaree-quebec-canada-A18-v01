@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
@@ -35,7 +35,6 @@ const pad = (n: number) => String(n).padStart(2, '0');
  */
 @Component({
   selector: 'app-schedule-dialog',
-  standalone: true,
   imports: [
     ReactiveFormsModule, MatDialogModule, MatButtonModule, MatDatepickerModule,
     MatFormFieldModule, MatInputModule, MatSelectModule, TranslocoDirective,
@@ -85,6 +84,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
       </mat-dialog-actions>
     </ng-container>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     .ctx { display: flex; flex-direction: column; gap: 2px; margin-bottom: var(--s4); color: var(--ink); font-weight: 600; }
     .grid { display: grid; gap: var(--s3); padding-top: var(--s1); }

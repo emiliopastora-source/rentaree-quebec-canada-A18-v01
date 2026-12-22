@@ -23,6 +23,9 @@ extracted from the scan itself. A 3D scanning service is also offered to propert
 **After any change, run `ng build` and fix the errors before considering the task done.** There is no linter
 configured, so the compiler is the main automated check; the production build also fails on bundle budgets
 (initial > 1 MB, component styles > 10 kB — worth knowing before adding a heavy dependency).
+- The initial bundle is about 640 kB (155 kB transferred), so every build warns that it is over the 500 kB warning
+  budget. That warning, and "maplibre-gl is not ESM", are expected; any other warning is new.
+- About 265 kB of it is supabase-js, which the guards need before the first screen.
 
 **Tests and CI (since 2026-12-22).**
 - The specs cover the pure helpers and the rules that are easy to break unnoticed: `rutaVolver()`, the guards, the
@@ -30,16 +33,33 @@ configured, so the compiler is the main automated check; the production build al
   adapter, the formatting and the scanner panel's two save buttons.
 - Every push to `main` and every pull request runs
   [.github/workflows/ci.yml](.github/workflows/ci.yml): the translation check, `ng build` and `npm run test:ci`, on
-  Node 22.
+  Node 24 (the version Vercel builds with).
 - CI does not deploy, and a failing run does not stop a deploy: deploying is Vercel's job (see Hosting).
 
 ## Architecture
 
-Angular 18 standalone SPA (no NgModules) backed by Supabase for auth and data. The browser talks to Supabase
+Angular 22 standalone SPA (no NgModules) backed by Supabase for auth and data. The browser talks to Supabase
 directly via `@supabase/supabase-js`. The only server code is one Edge Function, `admin-usuarios` (see the Supabase
 section), for the user administration that needs the `service_role` key.
 
-**Bootstrap chain:** [main.ts](src/main.ts) → [app.config.ts](src/app/app.config.ts) (`appConfig` providers: zone.js change detection with `eventCoalescing` — not zoneless —, router with `withComponentInputBinding()`, `provideHttpClient` (Transloco's loader needs it), `provideTransloco`) → [app.component.ts](src/app/app.component.ts) (just `<router-outlet />`).
+**Angular 22 (upgraded from 18 on 2026-12-22, through 19, 20 and 21 with `ng update`).** What that left in the code:
+- **Node.** Angular 22 needs Node `^22.22.3`, `^24.15.0` or `>=26`. Vercel builds with 24.x and so does CI.
+- **Builders.** `angular.json` uses `@angular/build` (application, dev-server, karma). `@angular-devkit/build-angular`
+  is gone, and [karma.conf.js](karma.conf.js) lists only the `jasmine` framework: the builder adds the rest.
+- **Standalone is the default.** Components no longer write `standalone: true`. A new component doesn't either.
+- **Change detection.** Angular 22 makes OnPush the default. The migration wrote
+  `changeDetection: ChangeDetectionStrategy.Eager` (the new name of Default) on every existing component, so they
+  behave as before. A new component should leave it out and get OnPush, which works because state lives in signals.
+- **No `@angular/animations`.** Material animates with CSS since v20 and the app animates with `motion`, so
+  `provideAnimationsAsync()` was removed and the package uninstalled. Tests need no `provideNoopAnimations()`.
+- `ENVIRONMENT_INITIALIZER` is written `provideEnvironmentInitializer()`, and `effect()` needs no
+  `allowSignalWrites` (it now warns).
+- `provideHttpClient(withXhr())` keeps the XHR backend that Angular 18 used; the new default is `fetch`.
+- `tsconfig.app.json` and `tsconfig.spec.json` suppress two template diagnostics, `nullishCoalescingNotNullable` and
+  `optionalChainNotNullable`. The migration added that to keep the build as it was; turning them on would report
+  the template `??` and `?.` that the types make unnecessary.
+
+**Bootstrap chain:** [main.ts](src/main.ts) → [app.config.ts](src/app/app.config.ts) (`appConfig` providers: zone.js change detection with `eventCoalescing` — not zoneless, although Angular 22 defaults to zoneless —, router with `withComponentInputBinding()`, `provideHttpClient` (Transloco's loader needs it), `provideTransloco`) → [app.component.ts](src/app/app.component.ts) (just `<router-outlet />`).
 
 There is no app shell: the top bar is [app-header.component.ts](src/app/core/layout/app-header.component.ts), which
 **every screen imports and places itself** ("Carte vivante" first, then role-dependent links: Escáner, Admin).
@@ -240,12 +260,18 @@ may still be offered; don't invoke them here. The project's own skills live in `
 - **Landing (public):** its own CSS on the tokens, with CSS grid and no Material. The `.btn` primitive
   (`--pri`/`--bronze`/`--ghost`/`--lg`) exists only for the landing and for the shared top bar, which the landing
   also shows.
-- **Login and app (Cliente, Escáner, Administrador):** Angular Material 18. The M3 theme is in
-  [src/theme/_m3-theme.scss](src/theme/_m3-theme.scss), re-dressed with the tokens through `--mdc-*`/`--mat-*`
-  custom properties in `:root`.
+- **Login and app (Cliente, Escáner, Administrador):** Angular Material 22. The M3 theme is in
+  [src/theme/_m3-theme.scss](src/theme/_m3-theme.scss), re-dressed with the tokens through `--mat-*` custom
+  properties in `:root`.
   - Restyle Material through those tokens, not through selectors. Material's CSS is injected lazily after
     `styles.scss`, so a global rule of equal specificity loses. That is why table headers are styled via
     `--mat-table-header-*`.
+  - **Material 20 renamed every `--mdc-*` token to `--mat-*`, not always by prefix alone.** The snackbar's are
+    `--mat-snack-bar-*`, and the migration wrote `--mat-snackbar-*`, which nothing reads. A token Material doesn't
+    read fails silently, so check a new one against the built CSS (`grep -o 'var(--mat-[a-z-]*' dist/…/browser/*.css`).
+  - `styles.scss` puts the Material includes in one `:root` block and the app's tokens in another, because Sass
+    warns about declarations mixed with nested rules (`mixed-decls`). `mat.core()` is now
+    `mat.elevation-classes()` plus `mat.app-background()`, outside `:root`.
   - Only the Material components in use are themed: there is one `mat.*-theme` include per component in
     `styles.scss`. A newly used component needs its include added there, or it renders without colours.
 
@@ -541,6 +567,8 @@ Vercel project `rentaree` (`prj_9mIf6WBO45gZJ6z5OHnTCQyuEQJv`) in the team **"em
   and everything under `/media/`) are served `public, max-age=31536000, immutable` (rules in `vercel.json`, since
   2026-12-22). Everything else keeps Vercel's default (`max-age=0, must-revalidate`): `index.html`, the
   translations and the unhashed `/maplibre.css` must be revalidated.
+  - Since Angular 22 the 8-character hash mixes upper and lower case with `-` and `_` (`chunk-Dh-SHy4t.js`), so the
+    pattern accepts `[A-Za-z0-9_-]{8}`. Angular 18 used upper-case hex only.
   - The `source` patterns use `path-to-regexp` 6, as Vercel does. Before changing one, test it with that version:
     a wrong pattern either misses the files or caches an unhashed one for a year.
   - Don't restrict `gyroscope`, `accelerometer`, `fullscreen` or `xr-spatial-tracking` in `Permissions-Policy`:

@@ -32,13 +32,15 @@
 @use '@fontsource-variable/cormorant-garamond/wght-italic' as serif-italic;
 @use '@fontsource-variable/manrope/wght' as sans;
 
-@include mat.core();
+@include mat.elevation-classes();
+@include mat.app-background();
 
 :root {
   /* Solo los componentes que la app usa (all-component-themes añadía ~18 kB de
      CSS global, también en la landing, que no usa Material). Si se importa
      un componente nuevo de Material, su tema va aquí. */
-  @include mat.core-theme(m3.$light-theme);
+  @include mat.elevation-classes();
+  @include mat.app-background();
   @include mat.button-theme(m3.$light-theme);
   @include mat.icon-button-theme(m3.$light-theme);
   @include mat.form-field-theme(m3.$light-theme);
@@ -61,7 +63,11 @@
   @include mat.form-field-density(m3.$dense-theme);
   @include mat.select-density(m3.$dense-theme);
   @include mat.datepicker-density(m3.$dense-theme);
+}
 
+/* Los tokens van en un bloque propio: Sass avisa (mixed-decls) de las
+   declaraciones que siguen a las reglas anidadas que emiten los temas. */
+:root {
   color-scheme: light;
 
   /* — Carta (idéntica a la referencia) — */
@@ -162,39 +168,39 @@
   /* — Material re-vestido con la carta — */
   --mat-app-background-color: var(--bg);
 
-  --mdc-filled-button-container-color: var(--espresso);
-  --mdc-filled-button-label-text-color: var(--cream);
-  --mdc-outlined-button-outline-color: var(--line2);
-  --mdc-outlined-button-label-text-color: var(--ink);
-  --mdc-text-button-label-text-color: var(--ink);
-  --mdc-protected-button-label-text-color: var(--ink);
+  --mat-button-filled-container-color: var(--espresso);
+  --mat-button-filled-label-text-color: var(--cream);
+  --mat-button-outlined-outline-color: var(--line2);
+  --mat-button-outlined-label-text-color: var(--ink);
+  --mat-button-text-label-text-color: var(--ink);
+  --mat-button-protected-label-text-color: var(--ink);
 
-  --mdc-outlined-text-field-container-shape: var(--r-sm);
-  --mdc-outlined-text-field-outline-color: var(--line-strong);
-  --mdc-outlined-text-field-hover-outline-color: var(--ink2);
-  --mdc-outlined-text-field-focus-outline-color: var(--bronze);
-  --mdc-outlined-text-field-focus-label-text-color: var(--bronze-d);
-  --mdc-outlined-text-field-caret-color: var(--bronze-d);
+  --mat-form-field-outlined-container-shape: var(--r-sm);
+  --mat-form-field-outlined-outline-color: var(--line-strong);
+  --mat-form-field-outlined-hover-outline-color: var(--ink2);
+  --mat-form-field-outlined-focus-outline-color: var(--bronze);
+  --mat-form-field-outlined-focus-label-text-color: var(--bronze-d);
+  --mat-form-field-outlined-caret-color: var(--bronze-d);
   --mat-form-field-container-text-size: var(--fs-input);
   --mat-select-trigger-text-size: var(--fs-input);
   --mat-form-field-subscript-text-size: var(--fs-xs);
 
-  --mdc-tab-indicator-active-indicator-color: var(--bronze);
-  --mat-tab-header-active-label-text-color: var(--ink);
-  --mat-tab-header-active-hover-label-text-color: var(--ink);
-  --mat-tab-header-active-focus-label-text-color: var(--ink);
-  --mat-tab-header-inactive-label-text-color: var(--ink3);
-  --mat-tab-header-divider-color: var(--line);
-  --mat-tab-header-active-focus-indicator-color: var(--bronze);
-  --mat-tab-header-active-hover-indicator-color: var(--bronze);
+  --mat-tab-active-indicator-color: var(--bronze);
+  --mat-tab-active-label-text-color: var(--ink);
+  --mat-tab-active-hover-label-text-color: var(--ink);
+  --mat-tab-active-focus-label-text-color: var(--ink);
+  --mat-tab-inactive-label-text-color: var(--ink3);
+  --mat-tab-divider-color: var(--line);
+  --mat-tab-active-focus-indicator-color: var(--bronze);
+  --mat-tab-active-hover-indicator-color: var(--bronze);
 
-  --mdc-dialog-container-color: var(--card);
-  --mdc-dialog-container-shape: var(--r-lg);
-  --mdc-dialog-subhead-color: var(--ink);
-  --mdc-dialog-supporting-text-color: var(--ink2);
+  --mat-dialog-container-color: var(--card);
+  --mat-dialog-container-shape: var(--r-lg);
+  --mat-dialog-subhead-color: var(--ink);
+  --mat-dialog-supporting-text-color: var(--ink2);
 
-  --mdc-snackbar-container-color: var(--espresso);
-  --mdc-snackbar-supporting-text-color: var(--cream);
+  --mat-snack-bar-container-color: var(--espresso);
+  --mat-snack-bar-supporting-text-color: var(--cream);
   --mat-snack-bar-button-color: var(--bronze-l);
 
   --mat-table-background-color: var(--card);
@@ -208,18 +214,18 @@
   --mat-table-header-container-height: 44px;
   --mat-table-row-item-label-text-size: var(--fs-base);
 
-  --mdc-outlined-card-container-color: var(--card);
-  --mdc-outlined-card-outline-color: var(--line);
-  --mdc-outlined-card-container-shape: var(--r);
-  --mdc-elevated-card-container-color: var(--card);
+  --mat-card-outlined-container-color: var(--card);
+  --mat-card-outlined-outline-color: var(--line);
+  --mat-card-outlined-container-shape: var(--r);
+  --mat-card-elevated-container-color: var(--card);
 
-  --mdc-chip-outline-color: var(--line2);
-  --mdc-chip-label-text-color: var(--ink2);
-  --mdc-chip-elevated-selected-container-color: var(--espresso);
-  --mdc-chip-selected-label-text-color: var(--cream);
-  --mdc-chip-with-icon-selected-icon-color: var(--cream);
+  --mat-chip-outline-color: var(--line2);
+  --mat-chip-label-text-color: var(--ink2);
+  --mat-chip-elevated-selected-container-color: var(--espresso);
+  --mat-chip-selected-label-text-color: var(--cream);
+  --mat-chip-with-icon-selected-icon-color: var(--cream);
   --mat-chip-selected-trailing-icon-color: var(--cream);
-  --mdc-chip-flat-selected-outline-width: 0;
+  --mat-chip-flat-selected-outline-width: 0;
 
   --mat-select-panel-background-color: var(--card);
   --mat-menu-container-color: var(--card);
@@ -230,10 +236,10 @@
   --mat-bottom-sheet-container-shape: var(--r-lg);
   --mat-bottom-sheet-container-text-color: var(--ink);
 
-  --mat-standard-button-toggle-shape: var(--pill);
-  --mat-standard-button-toggle-selected-state-background-color: var(--espresso);
-  --mat-standard-button-toggle-selected-state-text-color: var(--cream);
-  --mat-standard-button-toggle-divider-color: var(--line2);
+  --mat-button-toggle-shape: var(--pill);
+  --mat-button-toggle-selected-state-background-color: var(--espresso);
+  --mat-button-toggle-selected-state-text-color: var(--cream);
+  --mat-button-toggle-divider-color: var(--line2);
 }
 
 /* Escritorio con ratón: exactamente la escala de la referencia. */
@@ -698,8 +704,8 @@ input[type='search']::-webkit-search-cancel-button {
 }
 
 .mat-mdc-snack-bar-container.snack--error {
-  --mdc-snackbar-container-color: var(--terra-ink);
-  --mdc-snackbar-supporting-text-color: #fff;
+  --mat-snack-bar-container-color: var(--terra-ink);
+  --mat-snack-bar-supporting-text-color: #fff;
   --mat-snack-bar-button-color: #fff;
 }
 

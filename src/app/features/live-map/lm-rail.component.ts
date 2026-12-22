@@ -1,4 +1,4 @@
-import { Component, ElementRef, effect, inject, input, output } from '@angular/core';
+import { Component, ElementRef, effect, inject, input, output, ChangeDetectionStrategy } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { PropertyCard, PropertyService } from '../properties/property.service';
 import { isScanned, matterportThumb, photoPaths, tourEmbed } from '../properties/shared/property-media';
@@ -17,7 +17,6 @@ import { AccesoCiudad } from './live-map.model';
  */
 @Component({
   selector: 'app-lm-rail',
-  standalone: true,
   imports: [TranslocoDirective],
   template: `
     <ng-container *transloco="let t">
@@ -129,6 +128,7 @@ import { AccesoCiudad } from './live-map.model';
       }
     </ng-container>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     :host { display: block; }
 
