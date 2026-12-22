@@ -429,8 +429,23 @@ adding its subkey by hand in all three files.
 
 ## Hosting
 
-Vercel project `rentaree` (team `harold-mynhar-s-projects`), linked to GitHub: every push to `main` deploys to
-production.
+Vercel project `rentaree` (`prj_9mIf6WBO45gZJ6z5OHnTCQyuEQJv`) in the team **"emilio21's projects"**
+(`emilio21-s-projects`, `team_H4qlp3WPt8ZZ0KBbaJVpkFDz`). The GitHub repository is
+`emiliopastora-source/rentaree-quebec-canada-A18-v01`.
+- **Both moved by 2026-12-21.** The project used to be in `harold-mynhar-s-projects` and the repository was
+  `mynhar/rentaree-quebec-canada-A18-v01`; GitHub still redirects the old URL. The Vercel MCP tools need the new
+  team's `teamId`: with the old slug they answer "Project not found".
+- **Since the move, a push to `main` does not deploy.** The project is still connected to the repository (Settings →
+  Git shows it, connected 2026-07-04), but Vercel no longer hears about pushes: `b8addff` (2026-12-08) got Vercel's
+  statuses and deployment on GitHub, `03485c6` (2026-12-21) got nothing.
+  - Probable cause: Vercel's GitHub App is not installed on the new owner, `emiliopastora-source`, a personal account.
+    Only that account can install it (`mynhar` has push access, not admin). Once installed with access to this
+    repository, every push to `main` should deploy again; check that the next commit gets a "Vercel" status on
+    GitHub, and then say so here.
+  - The repository is public, so Vercel can still build it without the app. Until then, production is deployed by
+    hand with the Vercel MCP `create_deployment` tool: `project` = the id above, `target: 'production'`, and
+    `gitSource` `{ type: 'github', repoId: 1289664964, ref: 'main', sha: <commit> }`. That is how `03485c6` went out
+    on 2026-12-21.
 - **Domains.** `rentaree.ca` is the primary domain. `www.rentaree.ca` redirects to it (308), and `rentaree.vercel.app`
   serves the same deployment.
 - **DNS lives in Vercel, not GoDaddy.** The domain is registered at GoDaddy, but its nameservers are
