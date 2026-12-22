@@ -51,6 +51,12 @@ const TOUR_HOST = /^https:\/\/([\w-]+\.)*(matterport\.com|kuula\.co|poly\.cam)\/
 
       @if (loading()) {
         <p class="state">{{ t('scanner.loading') }}</p>
+      } @else if (loadError()) {
+        <div class="card empty">
+          <h2 #tituloError tabindex="-1">{{ t('scanner.loadErrorTitle') }}</h2>
+          <p>{{ t('common.checkConnection') }}</p>
+          <button mat-flat-button type="button" class="empty__btn" (click)="reintentar()">{{ t('common.retry') }}</button>
+        </div>
       } @else if (requests().length === 0) {
         <div class="card empty">
           <svg class="empty__art" viewBox="0 0 120 80" aria-hidden="true">
@@ -325,6 +331,8 @@ const TOUR_HOST = /^https:\/\/([\w-]+\.)*(matterport\.com|kuula\.co|poly\.cam)\/
     .empty__art { width: 120px; height: 80px; margin-bottom: var(--s3); fill: none; stroke: var(--sand2); stroke-width: 1.5; }
     .empty h2 { font-size: var(--fs-h3); }
     .empty p { color: var(--ink2); max-width: 44ch; }
+    .empty h2:focus { outline: none; }
+    .empty__btn { margin-top: var(--s3); }
 
     /* Móvil: la próxima visita a todo el ancho y las dos cifras debajo. */
     .kpis { margin-bottom: var(--s5); grid-template-columns: 1fr 1fr; }
@@ -461,6 +469,9 @@ export class ScannerDashboardComponent implements OnInit {
   private readonly tourInput = viewChild<ElementRef<HTMLInputElement>>('tourInput');
 
   readonly requests = signal<ScanRequestFull[]>([]);
+  /** La primera carga falló: se ofrece reintentar en vez de «no hay visitas». */
+  readonly loadError = signal(false);
+  private readonly tituloError = viewChild<ElementRef<HTMLElement>>('tituloError');
   readonly loading = signal(true);
   readonly openId = signal<string | null>(null);
   /** Cargando lo ya registrado de la visita recién abierta. */
@@ -514,9 +525,18 @@ export class ScannerDashboardComponent implements OnInit {
       // sale. `aparecer` no hace nada si el sistema pide movimiento reducido.
       if (el) void aparecer(el, { desplazamiento: 6 });
     });
+    // El error sustituye a la lista (o al botón «Réessayer» pulsado): su título
+    // toma el foco para que se anuncie y Tab lleve al botón.
+    effect(() => this.tituloError()?.nativeElement.focus());
   }
 
   async ngOnInit(): Promise<void> {
+    this.loading.set(true);
+    await this.load();
+    this.loading.set(false);
+  }
+
+  async reintentar(): Promise<void> {
     this.loading.set(true);
     await this.load();
     this.loading.set(false);
@@ -760,8 +780,11 @@ export class ScannerDashboardComponent implements OnInit {
         return a.scheduled_at.localeCompare(b.scheduled_at);
       });
       this.requests.set(rows);
+      this.loadError.set(false);
     } catch {
-      this.requests.set([]);
+      // Una recarga tras guardar que falla conserva la lista que ya se ve; solo
+      // sin nada que enseñar se muestra el error (antes salía «aucune visite»).
+      if (this.requests().length === 0) this.loadError.set(true);
     }
   }
 }

@@ -5,6 +5,7 @@ import {
   TemplateRef,
   ViewContainerRef,
   computed,
+  effect,
   inject,
   input,
   signal,
@@ -39,6 +40,15 @@ import { AppHeaderComponent } from '../../../core/layout/app-header.component';
 type ViewMode = 'tarjetas' | 'dividida' | 'mapa';
 const VISTAS: readonly ViewMode[] = ['tarjetas', 'dividida', 'mapa'];
 type SortMode = 'relevantes' | 'recientes' | 'precio-asc' | 'precio-desc';
+const ORDENES: readonly SortMode[] = ['relevantes', 'recientes', 'precio-asc', 'precio-desc'];
+const VALORES_TIPO = PROPERTY_TYPES.map((t) => t.value);
+
+/** Número de un parámetro de la URL, o null si falta o no es un número ≥ 0. */
+function numeroDeUrl(v: string | null): number | null {
+  if (v == null || v.trim() === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
 
 /** Distancia aproximada en km (haversine). Infinity si falta alguna coordenada. */
 function distanceKm(
@@ -160,7 +170,9 @@ function distanceKm(
         <div class="meta">
           <!-- Región viva presente siempre; solo cambia su texto. -->
           <p class="results" role="status">
-            {{ loading() ? tr('common.loading') : tr('property.results', { count: visibleProperties().length }) }}
+            {{ loading() ? tr('common.loading')
+              : loadError() ? tr('property.list.loadError')
+              : tr('property.results', { count: visibleProperties().length }) }}
           </p>
           <mat-form-field class="sort">
             <mat-select [value]="sort()" (selectionChange)="sort.set($event.value)"
@@ -222,7 +234,16 @@ function distanceKm(
         </div>
       </ng-template>
 
-      <div class="content" [class.content--split]="showList() && showMap()">
+      <div class="content" [class.content--split]="!loadError() && showList() && showMap()">
+        <!-- Un fallo no es "sin resultados": se explica y se ofrece reintentar.
+             El aviso hablado lo da la región role=status de arriba. -->
+        @if (loadError()) {
+          <div class="err">
+            <p class="err__t">{{ tr('property.list.loadError') }}</p>
+            <p class="err__s">{{ tr('common.checkConnection') }}</p>
+            <button mat-flat-button type="button" (click)="reintentar()">{{ tr('common.retry') }}</button>
+          </div>
+        } @else {
         @if (showList()) {
           <div class="scroll">
             <app-property-list [layout]="listLayout()" [stretch]="!showMap()" [properties]="visibleProperties()"
@@ -245,6 +266,7 @@ function distanceKm(
               </div>
             }
           </div>
+        }
         }
       </div>
     </main>
@@ -327,6 +349,12 @@ function distanceKm(
 
     /* — Contenido — */
     .content { flex: 1; min-height: 0; position: relative; }
+    .err {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s2);
+      height: 100%; padding: var(--s7) var(--gutter); text-align: center;
+    }
+    .err__t { font-family: var(--serif); font-size: var(--fs-h3); font-weight: 600; }
+    .err__s { color: var(--ink2); font-size: var(--fs-sm); margin-bottom: var(--s2); }
     .scroll, .mapbox { height: 100%; }
     .scroll { overflow: auto; overscroll-behavior: contain; }
     .mapbox { position: relative; }
@@ -375,9 +403,16 @@ export class QuebecCityComponent implements OnInit, OnDestroy {
   /** ≤759px (la de la barra inferior): los filtros van en una hoja inferior. */
   readonly compact = signal(false);
   readonly filtersOpen = signal(false);
-  readonly filters = signal<PropertyFilters>({ ...EMPTY_FILTERS });
+  /**
+   * Filtros y orden salen de la URL y vuelven a ella (ver sincronizarUrl): así
+   * "atrás" desde una ficha los recupera, y una búsqueda se puede compartir.
+   * Se leen de la instantánea al crear el componente, antes de la primera carga.
+   */
+  readonly filters = signal<PropertyFilters>(this.filtrosDeUrl());
   readonly properties = signal<PropertyCard[]>([]);
   readonly loading = signal(false);
+  /** La última búsqueda falló: se dice, en vez de enseñar "0 resultados". */
+  readonly loadError = signal(false);
   readonly selectedId = signal<string | null>(null);
   readonly center = signal<{ lat: number; lng: number }>(DEFAULT_MAP_CENTER);
   /** True cuando la geolocalización del usuario tuvo éxito (define "relevantes"). */
@@ -387,7 +422,7 @@ export class QuebecCityComponent implements OnInit, OnDestroy {
   private sheetRef?: MatBottomSheetRef;
 
   /** Orden del listado (la consulta llega por 'created_at' desc = recientes). */
-  readonly sort = signal<SortMode>('relevantes');
+  readonly sort = signal<SortMode>(this.ordenDeUrl());
   readonly sortedProperties = computed(() => {
     const rows = [...this.properties()]; // copia: Array.sort muta
     switch (this.sort()) {
@@ -452,6 +487,53 @@ export class QuebecCityComponent implements OnInit, OnDestroy {
     // La hoja solo existe en móvil: al ensanchar la ventana se cierra.
     if (!e.matches) this.closeFilters();
   };
+
+  /**
+   * Escribe filtros y orden en la URL, sin entrada de historial (como la vista).
+   * Parámetros: q, tipo (lista con comas), min, max, medidas=1, mias=1, orden.
+   * Cambiar solo los parámetros de consulta no vuelve a pasar los guards.
+   */
+  private readonly sincronizarUrl = effect(() => {
+    const f = this.filters();
+    const orden = this.sort();
+    const params: Record<string, string | null> = {
+      q: f.text.trim() || null,
+      tipo: f.types.length ? f.types.join(',') : null,
+      min: f.priceMin != null ? String(f.priceMin) : null,
+      max: f.priceMax != null ? String(f.priceMax) : null,
+      medidas: f.onlyScanned ? '1' : null,
+      mias: f.onlyMine ? '1' : null,
+      orden: orden !== 'relevantes' ? orden : null,
+    };
+    const actual = this.route.snapshot.queryParamMap;
+    if (Object.entries(params).every(([k, v]) => actual.get(k) === v)) return;
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: params,
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  });
+
+  private filtrosDeUrl(): PropertyFilters {
+    const q = this.route.snapshot.queryParamMap;
+    return {
+      text: q.get('q') ?? '',
+      types: (q.get('tipo') ?? '')
+        .split(',')
+        .filter((t): t is PropertyType => VALORES_TIPO.includes(t as PropertyType)),
+      priceMin: numeroDeUrl(q.get('min')),
+      priceMax: numeroDeUrl(q.get('max')),
+      // "Mis propiedades" solo tiene sentido con sesión (el chip ni se muestra sin ella).
+      onlyMine: q.get('mias') === '1' && this.auth.isAuthenticated(),
+      onlyScanned: q.get('medidas') === '1',
+    };
+  }
+
+  private ordenDeUrl(): SortMode {
+    const o = this.route.snapshot.queryParamMap.get('orden') as SortMode;
+    return ORDENES.includes(o) ? o : 'relevantes';
+  }
 
   ngOnInit(): void {
     void this.load();
@@ -551,15 +633,34 @@ export class QuebecCityComponent implements OnInit, OnDestroy {
     this.timer = setTimeout(() => void this.load(), 300);
   }
 
+  /** Reintento tras un fallo de carga. */
+  reintentar(): void {
+    void this.load();
+  }
+
+  /**
+   * Cada búsqueda lleva un número: si llega la respuesta de una anterior (más
+   * lenta) después de la última, se descarta en vez de pisar los resultados.
+   */
+  private peticion = 0;
+
   private async load(): Promise<void> {
+    const n = ++this.peticion;
     this.loading.set(true);
+    // El aviso de error sigue hasta que una búsqueda salga bien: así «Réessayer»
+    // no desaparece bajo el foco mientras se reintenta.
     try {
       const userId = this.auth.session()?.user?.id ?? null;
-      this.properties.set(await this.svc.search(this.filters(), userId));
+      const rows = await this.svc.search(this.filters(), userId);
+      if (n !== this.peticion) return;
+      this.properties.set(rows);
+      this.loadError.set(false);
     } catch {
+      if (n !== this.peticion) return;
       this.properties.set([]);
+      this.loadError.set(true);
     } finally {
-      this.loading.set(false);
+      if (n === this.peticion) this.loading.set(false);
     }
   }
 

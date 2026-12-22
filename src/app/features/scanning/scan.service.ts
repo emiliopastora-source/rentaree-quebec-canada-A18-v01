@@ -106,11 +106,13 @@ export class ScanService {
    * en el orden deseado; una lista vacía deja la propiedad sin recorridos.
    */
   async saveTours(propertyId: string, urls: string[]): Promise<void> {
-    await this.sb
+    // Si el borrado falla, no se inserta: se duplicarían los recorridos.
+    const { error: errBorrado } = await this.sb
       .from('property_media')
       .delete()
       .eq('property_id', propertyId)
       .eq('media_type', 'tour_3d');
+    if (errBorrado) throw errBorrado;
 
     const clean = urls.map((u) => u.trim()).filter(Boolean);
     if (clean.length) {

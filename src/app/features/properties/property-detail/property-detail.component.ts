@@ -44,6 +44,15 @@ type View = 'fotos' | 'tour' | 'maqueta' | 'plano';
 
     @if (loading()) {
       <main id="main" class="wrap state"><p role="status">{{ tr('property.detail.loading') }}</p></main>
+    } @else if (loadError()) {
+      <main id="main" class="wrap state">
+        <h1 #tituloError tabindex="-1">{{ tr('property.detail.loadErrorTitle') }}</h1>
+        <p>{{ tr('common.checkConnection') }}</p>
+        <div class="state__acts">
+          <button mat-flat-button type="button" (click)="reintentar()">{{ tr('common.retry') }}</button>
+          <a mat-stroked-button routerLink="/quebec-city">{{ tr('property.detail.notFoundBack') }}</a>
+        </div>
+      </main>
     } @else if (!property()) {
       <main id="main" class="wrap state">
         <h1>{{ tr('property.detail.notFoundTitle') }}</h1>
@@ -357,6 +366,8 @@ type View = 'fotos' | 'tour' | 'maqueta' | 'plano';
     :host { display: block; }
     .state { padding-block: var(--s7); text-align: center; color: var(--ink3); }
     .state h1 { font-size: var(--fs-h2); margin-bottom: var(--s2); }
+    .state h1:focus { outline: none; }
+    .state__acts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s3); margin-top: var(--s4); }
     .page { max-width: 1160px; padding-block: var(--s4) var(--s7); display: flex; flex-direction: column; gap: var(--s5); }
     .back { align-self: flex-start; display: inline-flex; align-items: center; min-height: var(--touch);
       font-size: var(--fs-sm); font-weight: 600; text-decoration: none; color: var(--ink2); margin-bottom: calc(-1 * var(--s4)); }
@@ -490,6 +501,13 @@ export class PropertyDetailComponent implements OnInit {
 
   readonly property = signal<PropertyDetail | null>(null);
   readonly loading = signal(true);
+  /** La consulta falló (red, servidor): no es lo mismo que «no existe». */
+  readonly loadError = signal(false);
+  private readonly tituloError = viewChild<ElementRef<HTMLElement>>('tituloError');
+  /** Id pedido por la ruta, para reintentar. */
+  private idActual = '';
+  /** Cuenta las cargas: una respuesta de una carga anterior se descarta. */
+  private carga = 0;
   /** Retirar el anuncio ("eliminar"): primero se confirma en línea. */
   readonly confirmandoRetiro = signal(false);
   /** Escribiendo el nuevo estado (retirar o volver a publicar). */
@@ -639,9 +657,16 @@ export class PropertyDetailComponent implements OnInit {
     void el.requestFullscreen?.();
   }
 
+  reintentar(): void {
+    void this.load(this.idActual);
+  }
+
   private async load(id: string): Promise<void> {
+    const n = ++this.carga;
+    this.idActual = id;
     // Estado limpio para la nueva propiedad (también al abrir una cercana).
     this.loading.set(true);
+    this.loadError.set(false);
     this.property.set(null);
     this.visit.set(null);
     this.nearby.set([]);
@@ -652,37 +677,40 @@ export class PropertyDetailComponent implements OnInit {
     this.confirmandoRetiro.set(false);
     window.scrollTo({ top: 0 });
 
+    let p: PropertyDetail | null;
     try {
-      const p = await this.svc.getById(id);
-      this.property.set(p);
-      if (p) {
-        // Pestaña inicial: el recorrido 3D es lo más informativo; si no, fotos;
-        // luego la maqueta; como último recurso, el plano.
-        const v = this.views();
-        this.tab.set(v.includes('tour') ? 'tour' : v[0] ?? 'fotos');
-
-        // Visita de escaneo del propietario (RLS decide si es visible). Un
-        // visitante sin sesión no ve ninguna: ni se pregunta.
-        if (this.auth.isAuthenticated()) {
-          try {
-            this.visit.set(await this.scan.getVisitForProperty(p.id));
-          } catch {
-            this.visit.set(null);
-          }
-        }
-
-        // Propiedades cercanas disponibles.
-        try {
-          this.nearby.set(await this.svc.nearby(p));
-        } catch {
-          this.nearby.set([]);
-        }
-      }
+      p = await this.svc.getById(id);
     } catch {
-      this.property.set(null);
-    } finally {
+      if (n !== this.carga) return;
+      this.loadError.set(true);
       this.loading.set(false);
+      // El título del error toma el foco: así se anuncia y Tab lleva a «Réessayer».
+      this.enfocar(() => this.tituloError()?.nativeElement);
+      return;
     }
+    if (n !== this.carga) return;
+
+    // La ficha se muestra en cuanto llega la propiedad; la visita y las
+    // cercanas se cargan después, en paralelo, sin retrasarla.
+    this.property.set(p);
+    this.loading.set(false);
+    if (!p) return;
+
+    // Pestaña inicial: el recorrido 3D es lo más informativo; si no, fotos;
+    // luego la maqueta; como último recurso, el plano.
+    const v = this.views();
+    this.tab.set(v.includes('tour') ? 'tour' : v[0] ?? 'fotos');
+
+    // Visita de escaneo del propietario (RLS decide si es visible). Un
+    // visitante sin sesión no ve ninguna: ni se pregunta.
+    const visita = this.auth.isAuthenticated()
+      ? this.scan.getVisitForProperty(p.id).catch(() => null)
+      : Promise.resolve(null);
+    // Propiedades cercanas disponibles.
+    const cercanas = this.svc.nearby(p).catch((): PropertyCard[] => []);
+
+    void visita.then((x) => { if (n === this.carga) this.visit.set(x); });
+    void cercanas.then((x) => { if (n === this.carga) this.nearby.set(x); });
   }
 
   showMoreNearby(): void {

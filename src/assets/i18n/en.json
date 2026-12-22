@@ -12,7 +12,9 @@
     "loading": "Loading…",
     "saving": "Saving…",
     "genericError": "Something went wrong. Please try again.",
-    "close": "Close"
+    "close": "Close",
+    "retry": "Try again",
+    "checkConnection": "Check your connection, then try again."
   },
   "nav": {
     "properties": "Properties",
@@ -318,7 +320,8 @@
       "searching": "Searching properties…",
       "emptyTitle": "No results",
       "emptySub": "Adjust the filters or widen the search area.",
-      "heading": "Properties for rent"
+      "heading": "Properties for rent",
+      "loadError": "The properties could not be loaded."
     },
     "card": {
       "bedroomsShort": "bd",
@@ -382,7 +385,8 @@
         "neighbourhood": "Neighbourhood",
         "latitude": "Latitude",
         "longitude": "Longitude",
-        "areaNote": "Provisional — the scan recalculates it."
+        "areaNote": "Provisional — the scan recalculates it.",
+        "areaMeasured": "Measured by the 3D scan: the sum of the rooms."
       },
       "location": {
         "title": "Property location",
@@ -515,7 +519,8 @@
         "republish": "Put back online",
         "done": "Listing withdrawn.",
         "republished": "Listing back online."
-      }
+      },
+      "loadErrorTitle": "This property could not be loaded"
     },
     "status": {
       "borrador": "Draft",
@@ -603,7 +608,8 @@
       "nextNone": "No visit scheduled",
       "pending": "To do",
       "done": "Completed"
-    }
+    },
+    "loadErrorTitle": "Your visits could not be loaded"
   },
   "admin": {
     "title": "Administration",

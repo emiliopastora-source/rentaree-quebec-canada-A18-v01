@@ -151,8 +151,9 @@ import { MatSelectModule } from '@angular/material/select';
               <mat-form-field>
                 <mat-label>{{ t('property.form.fields.area') }}</mat-label>
                 <input matInput type="number" inputmode="decimal" min="0" formControlName="area" />
-                <!-- Provisional: el escáner la recalcula como suma de las habitaciones. -->
-                <mat-hint>{{ t('property.form.fields.areaNote') }}</mat-hint>
+                <!-- Provisional: el escáner la recalcula como suma de las habitaciones.
+                     Una vez medida, es del escaneo y no se edita aquí. -->
+                <mat-hint>{{ t(areaMedida() ? 'property.form.fields.areaMeasured' : 'property.form.fields.areaNote') }}</mat-hint>
               </mat-form-field>
             </div>
             <mat-form-field>
@@ -341,6 +342,8 @@ export class PropertyFormComponent implements OnInit {
   readonly scanRequested = signal(false);
   readonly loadingProperty = signal(false);
   readonly expediente = signal<string | null>(null);
+  /** La propiedad tiene habitaciones medidas: su superficie es la suma del escaneo. */
+  readonly areaMedida = signal(false);
   readonly photos = signal<PropertyMedia[]>([]);
   readonly uploaded = signal<{ done: number; total: number } | null>(null);
   readonly photoError = signal(false);
@@ -446,6 +449,10 @@ export class PropertyFormComponent implements OnInit {
         latitude: p.latitude,
         longitude: p.longitude,
       });
+      // La superficie medida la escribe ScanService.saveDimensions(): el dueño no la pisa.
+      const medida = p.property_dimensions.length > 0;
+      this.areaMedida.set(medida);
+      if (medida) this.form.get('area')?.disable();
     } catch (e) {
       this.showError(e, 'property.form.error');
     } finally {
@@ -561,7 +568,9 @@ export class PropertyFormComponent implements OnInit {
 
       const editId = this.id();
       if (editId) {
-        await this.svc.update(editId, input);
+        // Con habitaciones medidas, la superficie no se envía: la mantiene el escaneo.
+        const { area: _area, area_unit: _unidad, ...sinSuperficie } = input;
+        await this.svc.update(editId, this.areaMedida() ? sinSuperficie : input);
         // Si fallan las fotos, no navegamos: el aviso debe verse donde está el usuario.
         if (!(await this.uploadNewPhotos(editId))) {
           this.errorKey.set('property.form.photoError');

@@ -12,7 +12,9 @@
     "loading": "Cargando…",
     "saving": "Guardando…",
     "genericError": "Algo salió mal. Inténtalo de nuevo.",
-    "close": "Cerrar"
+    "close": "Cerrar",
+    "retry": "Reintentar",
+    "checkConnection": "Revisa tu conexión y vuelve a intentarlo."
   },
   "nav": {
     "properties": "Propiedades",
@@ -318,7 +320,8 @@
       "searching": "Buscando propiedades…",
       "emptyTitle": "Sin resultados",
       "emptySub": "Ajusta los filtros o amplía la zona de búsqueda.",
-      "heading": "Propiedades en alquiler"
+      "heading": "Propiedades en alquiler",
+      "loadError": "No se pudieron cargar las propiedades."
     },
     "card": {
       "bedroomsShort": "hab.",
@@ -382,7 +385,8 @@
         "neighbourhood": "Barrio",
         "latitude": "Latitud",
         "longitude": "Longitud",
-        "areaNote": "Provisional: el escaneo la recalcula."
+        "areaNote": "Provisional: el escaneo la recalcula.",
+        "areaMeasured": "Medida por el escaneo 3D: la suma de las habitaciones."
       },
       "location": {
         "title": "Localización del inmueble",
@@ -515,7 +519,8 @@
         "republish": "Volver a publicar",
         "done": "Anuncio retirado.",
         "republished": "Anuncio publicado de nuevo."
-      }
+      },
+      "loadErrorTitle": "No se pudo cargar esta propiedad"
     },
     "status": {
       "borrador": "Borrador",
@@ -603,7 +608,8 @@
       "nextNone": "Ninguna visita agendada",
       "pending": "Pendientes",
       "done": "Terminadas"
-    }
+    },
+    "loadErrorTitle": "No se pudieron cargar tus visitas"
   },
   "admin": {
     "title": "Administración",

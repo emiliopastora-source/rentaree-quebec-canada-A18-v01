@@ -12,7 +12,9 @@
     "loading": "Chargement…",
     "saving": "Enregistrement…",
     "genericError": "Une erreur est survenue. Veuillez réessayer.",
-    "close": "Fermer"
+    "close": "Fermer",
+    "retry": "Réessayer",
+    "checkConnection": "Vérifiez votre connexion, puis réessayez."
   },
   "nav": {
     "properties": "Propriétés",
@@ -318,7 +320,8 @@
       "searching": "Recherche de propriétés…",
       "emptyTitle": "Aucun résultat",
       "emptySub": "Ajustez les filtres ou élargissez la zone de recherche.",
-      "heading": "Propriétés à louer"
+      "heading": "Propriétés à louer",
+      "loadError": "Impossible de charger les propriétés."
     },
     "card": {
       "bedroomsShort": "ch.",
@@ -382,7 +385,8 @@
         "neighbourhood": "Quartier",
         "latitude": "Latitude",
         "longitude": "Longitude",
-        "areaNote": "Provisoire : le scan la recalcule."
+        "areaNote": "Provisoire : le scan la recalcule.",
+        "areaMeasured": "Mesurée par le scan 3D : la somme des pièces."
       },
       "location": {
         "title": "Localisation de l'immeuble",
@@ -515,7 +519,8 @@
         "republish": "Remettre en ligne",
         "done": "Annonce retirée.",
         "republished": "Annonce remise en ligne."
-      }
+      },
+      "loadErrorTitle": "Impossible d'afficher cette propriété"
     },
     "status": {
       "borrador": "Brouillon",
@@ -603,7 +608,8 @@
       "nextNone": "Aucune visite planifiée",
       "pending": "À réaliser",
       "done": "Terminées"
-    }
+    },
+    "loadErrorTitle": "Impossible de charger vos visites"
   },
   "admin": {
     "title": "Administration",

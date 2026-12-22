@@ -203,6 +203,8 @@ export class PropertyService {
       .select(`${this.columnas()}, property_media(*), property_dimensions(*)`)
       .eq('id', id)
       .maybeSingle();
+    // Un id que no es un uuid (/propiedad/abc) no existe: no es un fallo de red.
+    if (error?.code === '22P02') return null;
     if (error) throw error;
     return (data as unknown as PropertyDetail | null) ?? null;
   }
@@ -292,7 +294,8 @@ export class PropertyService {
    * Actualiza una propiedad. El expediente y el owner_id no se tocan: el primero
    * lo genera la base, el segundo definiría de quién es. RLS decide si se puede.
    */
-  async update(id: string, input: NewPropertyInput): Promise<Property> {
+  /** Al editar se puede omitir la superficie: la de una propiedad medida es del escaneo. */
+  async update(id: string, input: Partial<NewPropertyInput>): Promise<Property> {
     const { data, error } = await this.sb
       .from('properties')
       .update(input)

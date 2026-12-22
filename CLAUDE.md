@@ -155,8 +155,16 @@ A **deactivated** account is turned away with `auth.errors.deactivated`, whichev
 - Room dimensions come from the 3D scan and are entered by the Escáner; the total area is written back
   to `properties.area`. It is **derived, never typed in** — `ScanService.saveDimensions()` recomputes it
   as the sum of the rooms (in `m2`).
+  - Once a property has measured rooms, the edit form locks its area field (`areaMedida`, hint
+    `property.form.fields.areaMeasured`). Saving then leaves `area` and `area_unit` out of the update, so an
+    owner's save can't overwrite the scan.
+  - That is a UI rule only. The database still accepts an `area` written through the API; enforcing it needs a
+    trigger.
 - `saveDimensions()` and `saveTours()` are **delete-then-insert**: the incoming set replaces the stored one
   rather than merging into it. Callers must always submit the complete set.
+  - Both throw if the DELETE fails, before inserting anything, so a failed save never duplicates rows.
+  - The pair is still not atomic: if the INSERT fails, the old set is already gone. Making it atomic needs an
+    RPC.
 - Assigning a scanner writes `properties.scanned_by` as well as `scan_requests.scanner_id` — that column
   is what grants the scanner edit rights through RLS, so the two must move together
   (`ScanService.assignScanner()`).
@@ -287,6 +295,16 @@ datepicker locale in sync with the language.
     the rejected choice.
 - **Errors are identified in text, never by colour alone** (WCAG 1.4.1 / 3.3.1). Use `mat-error`; Material
   wires `aria-describedby` and `aria-invalid`. A form's `errorFor(ctrl)` returns a *key*.
+- **A failed load is not an empty result.** The listing, the detail page and the scanner panel each keep a
+  `loadError` signal. On failure they say so (`common.checkConnection`) and offer a "Réessayer" button
+  (`common.retry`), instead of showing "0 résultats", "introuvable" or "aucune visite".
+  - **Listing.** The `role=status` results line says it, and the panel stays until a search succeeds, so the
+    button never disappears from under the focus.
+  - **Detail page and scanner.** The error heading (`tabindex="-1"`) takes focus, so it is announced and Tab
+    reaches the button. A scanner reload that fails after a save keeps the list already shown.
+  - **Not found is not an error.** `PropertyService.getById()` returns null for an id that is not a uuid
+    (Postgres `22P02`).
+  - supabase-js retries a failed GET a few times, so the error appears after about 7 seconds.
 
 **Repeated controls need individual accessible names.** Six identical selects in a table all announce as
 "combo box". Each carries `[aria-label]` naming its row, for example `admin.users.roleFor` → "Role of Marie
@@ -628,11 +646,22 @@ screen became:
   - **The view lives in the URL** (`?vista=dividida|mapa`, bound through `withComponentInputBinding`).
     `setMode()` changes it with `replaceUrl`, so Back from a detail page restores the view without stepping
     through every toggle. A fresh visit always opens on cards.
+  - **So do the filters and the sort,** so Back restores the search and a search can be shared:
+    - `q`, `tipo` (a comma list), `min`, `max`, `medidas=1`, `mias=1` and `orden` (absent for
+      `relevantes`).
+    - They are read from the snapshot when the component is created, and written back by the
+      `sincronizarUrl` effect, also with `merge` and `replaceUrl`.
+    - Unknown values are dropped, and `mias` applies only with a session.
+  - **Each search is numbered** (`peticion`). A slower earlier response that arrives after the latest one is
+    discarded, rather than overwriting the results.
   - The map is created only in the views that show it (`@if`). Switching between split and map-only keeps the
     same MapLibre instance, which resizes with its container.
   - The toggle shows text from 1600px; below that it shows icons, with the text kept for screen readers and in
     a tooltip. At 1440px the labels pushed the quick filters out of view.
 - **Detail:**
+  - **Loading.** The page shows as soon as the property arrives. The scan visit and the nearby properties then
+    load in parallel, without holding it back. A `carga` counter drops the answers of a previous property,
+    for when a nearby one is opened before they arrive.
   - `mat-tab-group` viewer: photos, 3D tour, floor model, plan.
   - KPI strip and a measured-rooms `mat-table`; tapping a room focuses it in the model.
   - Sticky contact card on desktop, and a call bar on mobile.
