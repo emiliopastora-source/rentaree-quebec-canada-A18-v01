@@ -29,6 +29,10 @@
     "profile": "My profile",
     "signIn": "Sign in"
   },
+  "titles": {
+    "landing": "Rentals in Quebec with 3D tours and real dimensions",
+    "property": "Property for rent"
+  },
   "roles": {
     "cliente": "Client",
     "escaner": "Scanner",
@@ -161,7 +165,6 @@
   },
   "landing": {
     "badge": "3D interiors",
-    "signIn": "Sign in",
     "hero": {
       "eyebrow": "Informed decisions · Québec",
       "title1": "Rent knowing",
@@ -243,12 +246,10 @@
     "footer": {
       "note": "3D tours for renting in Quebec · © 2026"
     },
-    "skip": "Skip to content",
     "types": {
       "title": "All property types"
     },
     "includes": {
-      "nav": "Every listing",
       "eyebrow": "What you see before you visit",
       "title": "Every listing, in full.",
       "lead": "Not a set of flattering photos — the whole property, measured.",

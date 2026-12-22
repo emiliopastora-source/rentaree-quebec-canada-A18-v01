@@ -5,7 +5,7 @@ import {
   isDevMode,
   provideZoneChangeDetection,
 } from '@angular/core';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { TitleStrategy, provideRouter, withComponentInputBinding } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideTransloco } from '@jsverse/transloco';
@@ -13,11 +13,14 @@ import { provideTransloco } from '@jsverse/transloco';
 import { routes } from './app.routes';
 import { TranslocoHttpLoader } from './core/i18n/transloco-loader';
 import { DEFAULT_LANGUAGE, LANGUAGES, LanguageService } from './core/i18n/language.service';
+import { TituloTraducidoStrategy } from './core/i18n/titulo-traducido.strategy';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes, withComponentInputBinding()),
+    // El title de cada ruta es una clave: se traduce y sigue al idioma activo.
+    { provide: TitleStrategy, useClass: TituloTraducidoStrategy },
     provideHttpClient(),
     // Asíncrono: el código de animaciones se descarga aparte, sin engordar el
     // paquete inicial (la landing no usa Material).

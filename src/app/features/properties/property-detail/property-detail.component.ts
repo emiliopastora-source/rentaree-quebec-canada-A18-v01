@@ -10,6 +10,7 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { PropertyService, PropertyCard, PropertyDetail, canEditProperty } from '../property.service';
 import { ScanService, ScanVisit } from '../../scanning/scan.service';
+import { scanStatusChip, scanStatusKey } from '../../scanning/scan-status';
 import { AppHeaderComponent } from '../../../core/layout/app-header.component';
 import { PropertyMapComponent } from '../quebec-city/property-map.component';
 import { PropertyCardComponent } from '../shared/property-card.component';
@@ -298,7 +299,7 @@ type View = 'fotos' | 'tour' | 'maqueta' | 'plano';
                   <dt>{{ tr('property.detail.visit.scanner') }}</dt>
                   <dd>{{ v.scanner ? v.scanner.first_name + ' ' + v.scanner.last_name : tr('property.detail.visit.pendingScanner') }}</dd>
                   <dt>{{ tr('property.detail.visit.status') }}</dt>
-                  <dd><span class="chip" [class.chip--ok]="v.status === 'completado'" [class.chip--warn]="v.status === 'agendado'">{{ tr('scan.status.' + v.status) }}</span></dd>
+                  <dd><span [class]="statusChip(v.status)">{{ tr(statusKey(v.status)) }}</span></dd>
                 </dl>
               </section>
             }
@@ -372,7 +373,7 @@ type View = 'fotos' | 'tour' | 'maqueta' | 'plano';
     .retiro__h { font-size: var(--fs-h3); outline: none; }
     .retiro__p { margin-top: var(--s1); font-size: var(--fs-sm); font-weight: 400; color: var(--ink2); }
     .retiro__a { display: flex; gap: var(--s2); }
-    .price { font-family: var(--serif); font-size: 30px; font-weight: 500; color: var(--bronze); white-space: nowrap; }
+    .price { font-family: var(--serif); font-size: 30px; font-weight: 500; color: var(--bronze-d); white-space: nowrap; }
     .price small { font-family: var(--font); font-size: var(--fs-xs); color: var(--ink3); font-weight: 500; }
 
     .tab-n { margin-left: 6px; font-size: var(--fs-xs); color: var(--ink3); }
@@ -593,6 +594,10 @@ export class PropertyDetailComponent implements OnInit {
     const type = this.property()?.property_type;
     return type ? propertyTypeKey(type) : '';
   });
+
+  /** Estado de la visita: mismo color por significado que el escáner y la administración. */
+  readonly statusChip = scanStatusChip;
+  readonly statusKey = scanStatusKey;
 
   /** Fecha + hora de la visita en el idioma activo. */
   whenVisit(iso: string | null): string {

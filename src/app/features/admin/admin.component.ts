@@ -12,7 +12,7 @@ import { MatTableModule } from '@angular/material/table';
 import { MatTabsModule } from '@angular/material/tabs';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { ScanService, ScanRequestFull } from '../scanning/scan.service';
-import { scanStatusChip, scanStatusKey } from '../scanning/scanner-dashboard.component';
+import { scanStatusChip, scanStatusKey } from '../scanning/scan-status';
 import { AppHeaderComponent } from '../../core/layout/app-header.component';
 import { AvatarComponent } from '../../core/layout/avatar.component';
 import { AuthService } from '../../core/auth/auth.service';

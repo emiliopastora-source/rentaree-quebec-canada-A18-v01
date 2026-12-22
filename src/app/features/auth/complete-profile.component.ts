@@ -11,7 +11,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { AuthService } from '../../core/auth/auth.service';
-import { BrandComponent } from '../../core/layout/brand.component';
+import { AppHeaderComponent } from '../../core/layout/app-header.component';
 import { PHONE_PATTERN } from '../../core/config/constants';
 
 // Se muestra tras el primer login con Google (que no entrega teléfono).
@@ -20,11 +20,11 @@ import { PHONE_PATTERN } from '../../core/config/constants';
   standalone: true,
   imports: [
     ReactiveFormsModule, TranslocoDirective,
-    MatButtonModule, MatFormFieldModule, MatInputModule, BrandComponent,
+    MatButtonModule, MatFormFieldModule, MatInputModule, AppHeaderComponent,
   ],
   template: `
+    <app-header />
     <main id="main" class="page" *transloco="let t">
-      <app-brand link="/" />
       <div class="card box">
         <span class="eyebrow">{{ t('landing.hero.eyebrow') }}</span>
         <h1>{{ t('profile.complete.title') }}</h1>
@@ -45,8 +45,9 @@ import { PHONE_PATTERN } from '../../core/config/constants';
   `,
   styles: [`
     .page {
-      min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
-      padding: calc(24px + env(safe-area-inset-top, 0px)) var(--gutter) calc(24px + env(safe-area-inset-bottom, 0px));
+      min-height: calc(100dvh - var(--top) - env(safe-area-inset-top, 0px));
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+      padding: 24px var(--gutter) calc(24px + env(safe-area-inset-bottom, 0px));
     }
     .box { width: 100%; max-width: 440px; padding: 28px 24px 24px; display: flex; flex-direction: column; gap: 12px; }
     h1 { font-size: 30px; font-weight: 600; }

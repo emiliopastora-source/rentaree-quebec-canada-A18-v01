@@ -28,10 +28,19 @@ section), for the user administration that needs the `service_role` key.
 
 **Bootstrap chain:** [main.ts](src/main.ts) → [app.config.ts](src/app/app.config.ts) (`appConfig` providers: zone.js change detection with `eventCoalescing` — not zoneless —, router with `withComponentInputBinding()`, `provideHttpClient` (Transloco's loader needs it), `provideTransloco`) → [app.component.ts](src/app/app.component.ts) (just `<router-outlet />`).
 
-There is no app shell: the app nav is [app-header.component.ts](src/app/core/layout/app-header.component.ts), which **each app screen imports and places itself** ("Carte vivante" first, then role-dependent links: Escáner, Admin). Landing and auth have their own nav. A new app screen must add `AppHeaderComponent` to its `imports`.
-Its account menu (the avatar button, also shown on mobile) leads to `/perfil`. On the public screens a visitor with
-no session sees the two public modes and a "Se connecter" link (`/auth?volver=<current url>`) instead of the account
-menu and "Publier"; the brand then leads to the landing instead of `/mapa`.
+There is no app shell: the top bar is [app-header.component.ts](src/app/core/layout/app-header.component.ts), which
+**every screen imports and places itself** ("Carte vivante" first, then role-dependent links: Escáner, Admin).
+- **It is the same on every page** (owner's decision, 2026-12-21): the landing, `/auth` and `/completar-perfil` use it
+  too, so they have no brand or language switcher of their own. A new screen must add `AppHeaderComponent` to its
+  `imports`.
+- **It uses no Angular Material**, because the landing carries it and Material must stay out of the landing. Its
+  buttons are the `.btn` primitive. The account menu (the avatar button, also shown on mobile) is a hand-rolled
+  disclosure: a button with `aria-expanded` that shows a list of links. It closes on Escape (focus back on the button),
+  on a click outside, and when focus leaves it. It leads to `/perfil`.
+- On a visitor with no session it shows the two public modes and a "Se connecter" link (`/auth?volver=<current url>`)
+  instead of the account menu and "Publier"; the brand then leads to the landing instead of `/mapa`. On `/auth` that
+  link keeps the `volver` it already had, and from the landing it carries none.
+- Its links carry `ariaCurrentWhenActive="page"`.
 [avatar.component.ts](src/app/core/layout/avatar.component.ts) (`app-avatar`) draws a user's photo; the header,
 `/perfil` and the admin's `user-dialog` all use it. The order is: their own photo (`avatar_path`), then their
 Google photo (`provider_avatar_url`), then their initials. Its `src` input overrides all three with a preview
@@ -178,7 +187,8 @@ may still be offered; don't invoke them here. The project's own skills live in `
 
 **Two layers, two toolkits:**
 - **Landing (public):** its own CSS on the tokens, with CSS grid and no Material. The `.btn` primitive
-  (`--pri`/`--bronze`/`--ghost`/`--lg`) exists only for the landing.
+  (`--pri`/`--bronze`/`--ghost`/`--lg`) exists only for the landing and for the shared top bar, which the landing
+  also shows.
 - **Login and app (Cliente, Escáner, Administrador):** Angular Material 18. The M3 theme is in
   [src/theme/_m3-theme.scss](src/theme/_m3-theme.scss), re-dressed with the tokens through `--mdc-*`/`--mat-*`
   custom properties in `:root`.
@@ -211,7 +221,11 @@ datepicker locale in sync with the language.
   tour badge, the floor model, the measured rooms and the derived total area. If slate appears on ordinary
   UI it stops meaning anything, and the one thing that separates Rentaree from Centris disappears.
 - **Status colour follows meaning:** sage = done/ok, ochre = pending, terra = error/cancelled. A status
-  chip never uses espresso. `scanStatusChip()` maps scan statuses.
+  chip never uses espresso. `scanStatusChip()` in
+  [scan-status.ts](src/app/features/scanning/scan-status.ts) maps scan statuses; the scanner panel, the admin and the
+  detail page's visit all use it.
+- **Prices** are `--bronze-d`: plain `--bronze` gives about 4.4:1 at the 18–25 px they use, under the 4.5:1 that
+  text of that size needs.
 - **Neutrals:**
   - `--bg` and `--card` for surfaces, `--linen` for fills.
   - `--line`/`--line2` for dividers. `--line-strong` is the only valid control border (≥3:1, WCAG 1.4.11).
@@ -368,6 +382,9 @@ serves `public/`).
 - Labels that live in TypeScript are keys too: `PROPERTY_TYPES`/`CA_PROVINCES` carry `labelKey`
   ([constants.ts](src/app/core/config/constants.ts)), plus the `propertyTypeKey()` and `scanStatusKey()`
   helpers. `computed()` in a component returns the **key**; the template translates it.
+- **Page titles** (WCAG 2.4.2) work the same way: each route's `title` is a key, and
+  [titulo-traducido.strategy.ts](src/app/core/i18n/titulo-traducido.strategy.ts) translates it as
+  "Page · Rentaree" and re-translates it on a language change. A new route needs a `title`.
 - Language resolution order ([language.service.ts](src/app/core/i18n/language.service.ts)): `localStorage`
   → browser language if `en`/`es` → `fr`. The profile's `profiles.language` is applied later, on login, by
   `AuthService.loadProfile()` — the profile isn't known before then. `LanguageService` must not inject
@@ -424,6 +441,15 @@ production.
   (`{"op":"update","zone":true}`) through the Vercel CLI (`vercel api`): no Vercel MCP tool makes that call.
 - **Supabase Auth** must keep `https://rentaree.ca` as its Site URL and `https://rentaree.ca/mapa` in its redirect
   allowlist (see the post-login landing above).
+- **Security headers** live in [vercel.json](vercel.json): `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`,
+  `Permissions-Policy` (geolocation only for the app itself, which the listing uses), and a CSP that only sets
+  `frame-ancestors`, `base-uri`, `object-src` and `form-action`.
+  - It doesn't restrict where scripts, styles or images load from yet. A full CSP has to allow Supabase (https and
+    wss), OpenFreeMap, Nominatim, Google Fonts, Google avatars, the Matterport/Kuula/Polycam iframes and thumbnails,
+    and MapLibre's `blob:` workers. Angular's critical-CSS inlining also needs an inline `onload` handler. Test it in
+    the browser before deploying it.
+  - Don't restrict `gyroscope`, `accelerometer`, `fullscreen` or `xr-spatial-tracking` in `Permissions-Policy`:
+    the 3D tour iframe receives them through its `allow` attribute.
 
 ## Supabase
 
@@ -573,11 +599,8 @@ The redesign replaced the earlier "Teal Trust Marketplace" system (Plus Jakarta 
 teal accent, dark mode); `design.md` and `tokens.css` from an even older system were deleted. What each
 screen became:
 - **Landing:** own CSS grid, bento "what a listing includes", reveal on scroll.
-  - Its top menu starts with the two public pages, "Carte vivante" and "Propriétés", then the page's section
-    anchors.
-  - On mobile the links form a second row that scrolls sideways, so those two come first and stay in view.
-  - It goes on one row only from 1200px, where the French labels fit. Below that it keeps the two-row layout:
-    between 760px and ~1170px a single row used to break into three.
+  - Since 2026-12-21 its top menu is the app's shared top bar (see Architecture). Its own menu, with the section
+    anchors, is gone.
 - **Auth:** Material forms with per-field errors.
 - **Listing (`quebec-city`):**
   - A dense toolbar: search, filter chips, sort, and a three-way view toggle.

@@ -177,7 +177,7 @@ const CHIP: Record<PropertyStatus, string> = {
     .ref { font-size: var(--fs-micro); letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink3); font-weight: 700; }
     h2 { font-family: var(--serif); font-size: 31px; font-weight: 600; line-height: 1.05; margin-top: 4px; }
     .addr { font-size: 12px; color: var(--ink3); margin-top: 4px; }
-    .price { font-family: var(--serif); font-size: 25px; color: var(--bronze); margin-top: 8px; }
+    .price { font-family: var(--serif); font-size: 25px; color: var(--bronze-d); margin-top: 8px; }
     .price small { font-family: var(--font); font-size: 11.5px; color: var(--ink3); margin-left: 2px; }
 
     .specs { display: flex; margin: 14px 0 10px; border-block: 1px solid var(--line); }

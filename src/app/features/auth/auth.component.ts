@@ -12,8 +12,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatTabsModule } from '@angular/material/tabs';
 import { AuthService, rutaVolver } from '../../core/auth/auth.service';
-import { LanguageSwitcherComponent } from '../../core/i18n/language-switcher.component';
-import { BrandComponent } from '../../core/layout/brand.component';
+import { AppHeaderComponent } from '../../core/layout/app-header.component';
 import { PHONE_PATTERN } from '../../core/config/constants';
 
 @Component({
@@ -22,13 +21,14 @@ import { PHONE_PATTERN } from '../../core/config/constants';
   imports: [
     ReactiveFormsModule, TranslocoDirective,
     MatButtonModule, MatFormFieldModule, MatInputModule, MatTabsModule,
-    LanguageSwitcherComponent, BrandComponent,
+    AppHeaderComponent,
   ],
   template: `
+    <app-header />
     <div class="auth" *transloco="let t">
-      <!-- Panel de marca, espresso: el mismo gesto que la banda de la landing. -->
+      <!-- Panel de marca, espresso: el mismo gesto que la banda de la landing.
+           La marca y el idioma están en la barra común, encima. -->
       <aside class="side">
-        <app-brand link="/" />
         <div class="side__txt">
           <span class="eyebrow">{{ t('landing.hero.eyebrow') }}</span>
           <p class="side__title">{{ t('landing.hero.title1') }} <em>{{ t('landing.hero.title2') }}</em></p>
@@ -45,8 +45,6 @@ import { PHONE_PATTERN } from '../../core/config/constants';
 
       <main id="main" class="main">
         <div class="main__in">
-          <div class="main__lang"><app-language-switcher /></div>
-
           <div class="card box">
             <!-- Llega desde algo que exige sesión (publicar, contactar para alquilar). -->
             @if (destino()) { <p class="box__why">{{ t('auth.continue') }}</p> }
@@ -157,15 +155,14 @@ import { PHONE_PATTERN } from '../../core/config/constants';
     </div>
   `,
   styles: [`
-    .auth { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; }
+    /* Bajo la barra común: ocupa el resto de la pantalla. */
+    .auth { min-height: calc(100dvh - var(--top) - env(safe-area-inset-top, 0px)); display: grid; grid-template-rows: auto 1fr; }
 
     .side {
       display: flex; flex-direction: column; gap: 18px;
-      padding: calc(18px + env(safe-area-inset-top, 0px)) var(--gutter) 22px;
+      padding: 18px var(--gutter) 22px;
       background: var(--espresso); color: var(--cream);
     }
-    /* La marca se recolorea con variables: hereda --ink/--walnut del host. */
-    .side app-brand { --ink: var(--cream); --walnut: var(--bronze-l); }
     .side__txt { display: flex; flex-direction: column; gap: 10px; }
     .side .eyebrow { color: var(--bronze-l); }
     .side__title { font-family: var(--serif); font-size: clamp(26px, 6vw, 46px); font-weight: 500; line-height: 1.05; max-width: 16ch; }
@@ -178,7 +175,6 @@ import { PHONE_PATTERN } from '../../core/config/constants';
 
     .main { display: flex; justify-content: center; padding: 20px var(--gutter) calc(32px + env(safe-area-inset-bottom, 0px)); }
     .main__in { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 14px; }
-    .main__lang { display: flex; justify-content: flex-end; }
     .box { padding: 6px 22px 22px; display: flex; flex-direction: column; gap: 14px; }
     .box__why { padding-top: 16px; font-size: var(--fs-sm); color: var(--ink2); }
 

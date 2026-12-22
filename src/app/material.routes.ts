@@ -53,14 +53,17 @@ export const MATERIAL_ROUTES: Routes = [
         },
       },
     ],
+    // title: clave de traducción (la traduce TituloTraducidoStrategy).
     children: [
       {
         path: 'auth',
+        title: 'auth.tabs.login',
         loadComponent: () =>
           import('./features/auth/auth.component').then((m) => m.AuthComponent),
       },
       {
         path: 'completar-perfil',
+        title: 'profile.complete.title',
         canActivate: [authGuard],
         loadComponent: () =>
           import('./features/auth/complete-profile.component').then(
@@ -73,12 +76,14 @@ export const MATERIAL_ROUTES: Routes = [
       {
         // Carte vivante: la pantalla de entrada tras el login.
         path: 'mapa',
+        title: 'nav.liveMap',
         canActivate: [publicGuard],
         loadComponent: () =>
           import('./features/live-map/live-map-page.component').then((m) => m.LiveMapPageComponent),
       },
       {
         path: 'quebec-city',
+        title: 'property.list.heading',
         canActivate: [publicGuard],
         loadComponent: () =>
           import('./features/properties/quebec-city/quebec-city.component').then(
@@ -87,6 +92,7 @@ export const MATERIAL_ROUTES: Routes = [
       },
       {
         path: 'quebec-city/nueva',
+        title: 'property.form.title',
         canActivate: [authGuard],
         loadComponent: () =>
           import('./features/properties/property-form/property-form.component').then(
@@ -95,6 +101,7 @@ export const MATERIAL_ROUTES: Routes = [
       },
       {
         path: 'propiedad/:id',
+        title: 'titles.property',
         canActivate: [publicGuard],
         loadComponent: () =>
           import('./features/properties/property-detail/property-detail.component').then(
@@ -104,6 +111,7 @@ export const MATERIAL_ROUTES: Routes = [
       {
         // Mismo formulario que el alta, en modo edición (precarga + update).
         path: 'propiedad/:id/editar',
+        title: 'property.form.editTitle',
         canActivate: [authGuard],
         loadComponent: () =>
           import('./features/properties/property-form/property-form.component').then(
@@ -113,12 +121,14 @@ export const MATERIAL_ROUTES: Routes = [
       {
         // Mi perfil: cada usuario edita sus datos, su foto y su contraseña.
         path: 'perfil',
+        title: 'profile.title',
         canActivate: [authGuard],
         loadComponent: () =>
           import('./features/profile/profile.component').then((m) => m.ProfileComponent),
       },
       {
         path: 'escaner',
+        title: 'scanner.title',
         canActivate: [roleGuard(['escaner', 'administrador'])],
         loadComponent: () =>
           import('./features/scanning/scanner-dashboard.component').then(
@@ -127,6 +137,7 @@ export const MATERIAL_ROUTES: Routes = [
       },
       {
         path: 'admin',
+        title: 'admin.title',
         canActivate: [roleGuard(['administrador'])],
         loadComponent: () =>
           import('./features/admin/admin.component').then((m) => m.AdminComponent),

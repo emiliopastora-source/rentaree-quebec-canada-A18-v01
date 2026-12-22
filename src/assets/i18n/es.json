@@ -29,6 +29,10 @@
     "profile": "Mi perfil",
     "signIn": "Iniciar sesión"
   },
+  "titles": {
+    "landing": "Alquileres en Quebec con recorrido 3D y medidas reales",
+    "property": "Propiedad en alquiler"
+  },
   "roles": {
     "cliente": "Cliente",
     "escaner": "Escáner",
@@ -161,7 +165,6 @@
   },
   "landing": {
     "badge": "Interiores en 3D",
-    "signIn": "Iniciar sesión",
     "hero": {
       "eyebrow": "Decisiones informadas · Quebec",
       "title1": "Alquila sabiendo",
@@ -243,12 +246,10 @@
     "footer": {
       "note": "Recorridos 3D para alquilar en Quebec · © 2026"
     },
-    "skip": "Saltar al contenido",
     "types": {
       "title": "Todos los tipos de propiedad"
     },
     "includes": {
-      "nav": "Cada anuncio",
       "eyebrow": "Lo que ves antes de visitar",
       "title": "Cada anuncio, completo.",
       "lead": "No una selección de fotos favorecedoras: la propiedad entera, medida.",

@@ -5,12 +5,11 @@ import {
   computed,
   effect,
   signal,
-  viewChild,
   viewChildren,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
-import { LanguageSwitcherComponent } from '../../core/i18n/language-switcher.component';
+import { AppHeaderComponent } from '../../core/layout/app-header.component';
 import { BrandComponent } from '../../core/layout/brand.component';
 import { formatNumber } from '../../core/util/format';
 
@@ -33,31 +32,12 @@ const SALAS = [
 @Component({
   selector: 'app-landing',
   standalone: true,
-  imports: [RouterLink, TranslocoDirective, LanguageSwitcherComponent, BrandComponent],
+  imports: [RouterLink, TranslocoDirective, AppHeaderComponent, BrandComponent],
   host: { '[class.reveal-ready]': 'revealReady()' },
   template: `
     <ng-container *transloco="let t">
-      <a class="skip" href="#main">{{ t('landing.skip') }}</a>
-      <span #top class="sentinel" aria-hidden="true"></span>
-
-      <header class="nav" [class.is-scrolled]="scrolled()">
-        <div class="wrap nav__in">
-          <app-brand link="/" />
-          <nav class="nav__links" [attr.aria-label]="t('nav.main')">
-            <!-- Públicas: se ven sin sesión. Van primero: en móvil la fila se
-                 desplaza en horizontal y estas dos quedan a la vista. -->
-            <a routerLink="/mapa">{{ t('nav.liveMap') }}</a>
-            <a routerLink="/quebec-city">{{ t('nav.properties') }}</a>
-            <a href="#incluye">{{ t('landing.includes.nav') }}</a>
-            <a href="#steps">{{ t('landing.steps.title') }}</a>
-            <a href="#escaneo">{{ t('landing.scan.eyebrow') }}</a>
-          </nav>
-          <div class="nav__end">
-            <app-language-switcher />
-            <a routerLink="/auth" class="btn btn--pri">{{ t('landing.signIn') }}</a>
-          </div>
-        </div>
-      </header>
+      <!-- La misma barra que el resto de la app (decisión del propietario). -->
+      <app-header />
 
       <main id="main">
         <!-- HERO: la propuesta a la izquierda, la prueba (el escaneo real) a la derecha. -->
@@ -261,32 +241,8 @@ const SALAS = [
   `,
   styles: [`
     :host { display: block; }
-    section { scroll-margin-top: 84px; }
-    .sentinel { position: absolute; top: 0; height: 1px; width: 1px; }
-
-    /* — Nav — */
-    .nav {
-      position: sticky; top: 0; z-index: var(--z-top);
-      padding-top: env(safe-area-inset-top, 0px);
-      border-bottom: 1px solid transparent;
-      transition: background-color var(--dur) ease, border-color var(--dur) ease;
-    }
-    .nav.is-scrolled {
-      background: color-mix(in srgb, var(--cream) 94%, transparent);
-      -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-      border-bottom-color: var(--line);
-    }
-    .nav__in { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; min-height: 64px; }
-    .nav__end { margin-left: auto; display: flex; align-items: center; gap: 10px; }
-    .nav__links {
-      order: 3; width: 100%; display: flex; gap: 22px;
-      overflow-x: auto; scrollbar-width: none; padding-bottom: 6px;
-    }
-    .nav__links::-webkit-scrollbar { display: none; }
-    .nav__links a {
-      flex: none; display: inline-flex; align-items: center; min-height: var(--touch);
-      font-weight: 600; font-size: 13px; color: var(--ink2); text-decoration: none;
-    }
+    /* Las anclas (#escaneo…) quedan bajo la barra fija, no tapadas por ella. */
+    section { scroll-margin-top: calc(var(--top) + 24px); }
 
     /* — Tipografía de la página — */
     .display { font-size: var(--fs-display); font-weight: 500; line-height: 1.02; letter-spacing: -0.012em; }
@@ -404,20 +360,12 @@ const SALAS = [
       .cell--photo h3 { font-size: 22px; }
       .steps, .specs, .quotes { grid-template-columns: repeat(3, 1fr); }
     }
-    /* Menú en una sola fila solo cuando cabe entero: en francés, con sus cinco
-       enlaces, hacen falta unos 1170px. Antes, marca y botón arriba y los
-       enlaces debajo, como en móvil (si no, la fila se partía en tres). */
-    @media (min-width: 1200px) {
-      .nav__links { order: 0; width: auto; padding: 0; margin-inline: auto; }
-      .nav__end { margin-left: 0; }
-    }
     @media (min-width: 1040px) {
       .hero { grid-template-columns: 1fr 1.12fr; align-items: center; gap: 64px; padding-block: 56px 96px; }
       .band__in { grid-template-columns: 1.05fr 0.95fr; gap: 64px; }
       .sec { padding-block: 88px; }
     }
     @media (hover: hover) and (pointer: fine) {
-      .nav__links a:hover { color: var(--ink); }
       .cell, .quote { transition: transform var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out); }
       .cell:hover, .quote:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
     }
@@ -458,8 +406,6 @@ export class LandingComponent implements OnDestroy {
   readonly salas = SALAS;
   readonly total = computed(() => SALAS.reduce((s, r) => s + r.w * r.l, 0));
 
-  /** Frost del nav: se activa cuando el centinela de arriba sale de pantalla. */
-  readonly scrolled = signal(false);
   readonly revealReady = signal(false);
 
   /**
@@ -471,7 +417,6 @@ export class LandingComponent implements OnDestroy {
       window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
 
-  private readonly top = viewChild<ElementRef<HTMLElement>>('top');
   private readonly reveals = viewChildren('rv', { read: ElementRef });
   private readonly io =
     typeof IntersectionObserver !== 'undefined'
@@ -487,7 +432,6 @@ export class LandingComponent implements OnDestroy {
           { rootMargin: '0px 0px -8% 0px', threshold: 0.12 },
         )
       : null;
-  private navIo?: IntersectionObserver;
 
   constructor() {
     // Los elementos aparecen cuando Transloco termina de cargar: se leen con
@@ -498,13 +442,6 @@ export class LandingComponent implements OnDestroy {
       for (const el of els) this.io.observe(el.nativeElement as Element);
       this.revealReady.set(true);
     }, { allowSignalWrites: true });
-
-    effect(() => {
-      const el = this.top()?.nativeElement;
-      if (!el || this.navIo || typeof IntersectionObserver === 'undefined') return;
-      this.navIo = new IntersectionObserver(([e]) => this.scrolled.set(!e.isIntersecting));
-      this.navIo.observe(el);
-    });
   }
 
   /** "4,20 × 5,10 m" en el idioma activo. */
@@ -518,6 +455,5 @@ export class LandingComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.io?.disconnect();
-    this.navIo?.disconnect();
   }
 }

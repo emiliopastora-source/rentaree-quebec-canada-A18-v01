@@ -196,7 +196,7 @@ import { AccesoCiudad } from './live-map.model';
     .tc img, .tc .ph { width: 76px; height: 68px; border-radius: 10px; object-fit: cover; flex: none; background: var(--linen2); }
     .tc .tx b { display: block; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .tc .tx small { font-size: var(--fs-xs); }
-    .pr { display: block; margin-top: 2px; font-family: var(--serif); font-size: 18px; color: var(--bronze); }
+    .pr { display: block; margin-top: 2px; font-family: var(--serif); font-size: 18px; color: var(--bronze-d); }
     .pr small { display: inline; font-family: var(--font); font-size: var(--fs-xs); color: var(--ink3); }
   `],
 })

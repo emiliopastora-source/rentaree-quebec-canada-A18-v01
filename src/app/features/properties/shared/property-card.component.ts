@@ -144,7 +144,7 @@ import { matterportThumb } from './property-media';
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
     }
     .pc--grid .ttl { font-size: 25px; }
-    .price { font-family: var(--serif); font-size: 20px; font-weight: 500; color: var(--bronze); margin-top: 4px; }
+    .price { font-family: var(--serif); font-size: 20px; font-weight: 500; color: var(--bronze-d); margin-top: 4px; }
     .pc--grid .price { font-size: 22px; margin-top: 6px; }
     .price small { font-family: var(--font); font-size: var(--fs-xs); font-weight: 500; color: var(--ink3); }
     .addr {

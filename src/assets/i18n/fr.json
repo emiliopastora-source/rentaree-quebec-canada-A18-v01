@@ -29,6 +29,10 @@
     "profile": "Mon profil",
     "signIn": "Se connecter"
   },
+  "titles": {
+    "landing": "Location au Québec avec visite 3D et dimensions réelles",
+    "property": "Propriété à louer"
+  },
   "roles": {
     "cliente": "Client",
     "escaner": "Technicien",
@@ -161,7 +165,6 @@
   },
   "landing": {
     "badge": "Intérieurs en 3D",
-    "signIn": "Se connecter",
     "hero": {
       "eyebrow": "Décisions éclairées · Québec",
       "title1": "Louez en sachant",
@@ -243,12 +246,10 @@
     "footer": {
       "note": "Visites 3D pour louer au Québec · © 2026"
     },
-    "skip": "Aller au contenu",
     "types": {
       "title": "Tous types de propriétés"
     },
     "includes": {
-      "nav": "Chaque annonce",
       "eyebrow": "Ce que vous voyez avant de visiter",
       "title": "Chaque annonce, au complet.",
       "lead": "Pas une sélection de photos avantageuses : la propriété entière, mesurée.",
