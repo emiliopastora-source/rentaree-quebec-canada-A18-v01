@@ -5,7 +5,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { PropertyCard, PropertyService, canEditProperty } from '../property.service';
 import { propertyTypeKey } from '../../../core/config/constants';
 import { buildAddress, formatCAD, formatNumber } from '../../../core/util/format';
-import { matterportThumb } from './property-media';
+import { matterportThumb, photoPaths, tourEmbed as recorridoDe } from './property-media';
 
 /**
  * Tarjeta de propiedad ("pcard" de la referencia): foto, ubicación en versalitas,
@@ -206,16 +206,12 @@ export class PropertyCardComponent {
   );
 
   readonly photo = computed(() => {
-    const media = (this.property().property_media ?? [])
-      .filter((m) => m.media_type === 'photo')
-      .sort((a, b) => a.sort_order - b.sort_order);
-    return media.length ? this.svc.photoUrl(media[0].storage_path) : null;
+    const portada = photoPaths(this.property())[0];
+    return portada ? this.svc.photoUrl(portada) : null;
   });
 
   /** URL embebida del recorrido 3D (Matterport), si existe. */
-  readonly tourEmbed = computed(
-    () => (this.property().property_media ?? []).find((m) => m.media_type === 'tour_3d')?.embed_url ?? null,
-  );
+  readonly tourEmbed = computed(() => recorridoDe(this.property()));
 
   /**
    * Imagen de la tarjeta: la foto de la propiedad si la hay; si no, la miniatura

@@ -11,7 +11,9 @@ import { AuthService } from '../auth/auth.service';
  * Además, en la navegación inicial:
  * - una cuenta desactivada (vuelve de Google baneada, o su perfil inactivo la
  *   acaba de expulsar) va a /auth, donde se le explica el motivo;
- * - quien vuelve de Google sigue a la página desde la que pidió entrar.
+ * - quien vuelve de Google sigue a la página desde la que pidió entrar, salvo
+ *   que le falte el teléfono: entonces pasa antes por /completar-perfil, que
+ *   puede posponer.
  */
 export const publicGuard: CanActivateFn = async () => {
   const auth = inject(AuthService);
@@ -24,6 +26,9 @@ export const publicGuard: CanActivateFn = async () => {
   }
   if (auth.isAuthenticated()) {
     const volver = auth.tomarVolver();
+    if (volver && auth.needsProfileCompletion()) {
+      return router.createUrlTree(['/completar-perfil'], { queryParams: { volver } });
+    }
     if (volver) return router.parseUrl(volver);
   }
   return true;

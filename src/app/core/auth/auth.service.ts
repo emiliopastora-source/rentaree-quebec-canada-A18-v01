@@ -146,9 +146,9 @@ export class AuthService {
 
   /** `volver`: la ruta a la que llevarlo al regresar (ver publicGuard). */
   signInWithGoogle(volver?: string | null) {
-    const ruta = rutaVolver(volver);
-    if (ruta) sessionStorage.setItem(CLAVE_VOLVER, ruta);
-    else sessionStorage.removeItem(CLAVE_VOLVER);
+    // Siempre se guarda (por defecto /mapa): así publicGuard reconoce la vuelta
+    // de Google, aunque no hubiera página a la que volver.
+    sessionStorage.setItem(CLAVE_VOLVER, rutaVolver(volver) ?? '/mapa');
     return this.sb.auth.signInWithOAuth({
       provider: 'google',
       options: {
@@ -189,15 +189,15 @@ export class AuthService {
   }
 
   /** Completa el teléfono tras el primer login con Google. */
+  /** Guarda el teléfono que falta. Lanza el error de Supabase si no se guardó. */
   async completeProfilePhone(phone: string): Promise<void> {
     const userId = this.session()?.user?.id;
-    if (!userId) return;
+    if (!userId) throw new Error('No session');
     const { error } = await this.sb
       .from('profiles')
       .update({ phone })
       .eq('id', userId);
-    if (!error) {
-      await this.loadProfile(userId);
-    }
+    if (error) throw error;
+    await this.loadProfile(userId);
   }
 }

@@ -20,7 +20,8 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
+import { MatSelectChange, MatSelectModule } from '@angular/material/select';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { AuthService } from '../../../core/auth/auth.service';
 import { PropertyService, PropertyCard } from '../property.service';
@@ -31,6 +32,8 @@ import { PropertyListComponent } from './property-list.component';
 import { PropertyMapComponent } from './property-map.component';
 import { PropertyCardComponent } from '../shared/property-card.component';
 import { AppHeaderComponent } from '../../../core/layout/app-header.component';
+import { distanceKm } from '../../../core/util/distancia';
+import { isScanned } from '../shared/property-media';
 
 /**
  * Tres vistas: solo tarjetas (por defecto), tarjetas + mapa (ventana dividida)
@@ -39,8 +42,8 @@ import { AppHeaderComponent } from '../../../core/layout/app-header.component';
  */
 type ViewMode = 'tarjetas' | 'dividida' | 'mapa';
 const VISTAS: readonly ViewMode[] = ['tarjetas', 'dividida', 'mapa'];
-type SortMode = 'relevantes' | 'recientes' | 'precio-asc' | 'precio-desc';
-const ORDENES: readonly SortMode[] = ['relevantes', 'recientes', 'precio-asc', 'precio-desc'];
+type SortMode = 'relevantes' | 'cerca' | 'recientes' | 'precio-asc' | 'precio-desc';
+const ORDENES: readonly SortMode[] = ['relevantes', 'cerca', 'recientes', 'precio-asc', 'precio-desc'];
 const VALORES_TIPO = PROPERTY_TYPES.map((t) => t.value);
 
 /** Número de un parámetro de la URL, o null si falta o no es un número ≥ 0. */
@@ -48,24 +51,6 @@ function numeroDeUrl(v: string | null): number | null {
   if (v == null || v.trim() === '') return null;
   const n = Number(v);
   return Number.isFinite(n) && n >= 0 ? n : null;
-}
-
-/** Distancia aproximada en km (haversine). Infinity si falta alguna coordenada. */
-function distanceKm(
-  lat1: number,
-  lng1: number,
-  lat2: number | null,
-  lng2: number | null,
-): number {
-  if (lat2 == null || lng2 == null) return Infinity;
-  const R = 6371;
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLng = toRad(lng2 - lng1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(a));
 }
 
 @Component({
@@ -171,13 +156,16 @@ function distanceKm(
           <!-- Región viva presente siempre; solo cambia su texto. -->
           <p class="results" role="status">
             {{ loading() ? tr('common.loading')
+              : localizando() ? tr('property.sort.locating')
               : loadError() ? tr('property.list.loadError')
               : tr('property.results', { count: visibleProperties().length }) }}
           </p>
           <mat-form-field class="sort">
-            <mat-select [value]="sort()" (selectionChange)="sort.set($event.value)"
+            <mat-select [value]="sort()" (selectionChange)="cambiarOrden($event)"
               [aria-label]="tr('property.sort.label')">
               <mat-option value="relevantes">{{ tr('property.sort.relevant') }}</mat-option>
+              <!-- La ubicación solo se pide al elegir esta opción, nunca al abrir. -->
+              <mat-option value="cerca">{{ tr('property.sort.near') }}</mat-option>
               <mat-option value="recientes">{{ tr('property.sort.recent') }}</mat-option>
               <mat-option value="precio-asc">{{ tr('property.sort.priceAsc') }}</mat-option>
               <mat-option value="precio-desc">{{ tr('property.sort.priceDesc') }}</mat-option>
@@ -417,6 +405,9 @@ export class QuebecCityComponent implements OnInit, OnDestroy {
   readonly center = signal<{ lat: number; lng: number }>(DEFAULT_MAP_CENTER);
   /** True cuando la geolocalización del usuario tuvo éxito (define "relevantes"). */
   readonly userLocated = signal(false);
+  /** Esperando la posición tras elegir «Près de moi». */
+  readonly localizando = signal(false);
+  private readonly snack = inject(MatSnackBar);
 
   private readonly filtrosTpl = viewChild<TemplateRef<unknown>>('filtrosTpl');
   private sheetRef?: MatBottomSheetRef;
@@ -432,10 +423,12 @@ export class QuebecCityComponent implements OnInit, OnDestroy {
         return rows.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
       case 'precio-desc':
         return rows.sort((a, b) => (b.price ?? -Infinity) - (a.price ?? -Infinity));
+      case 'cerca':
       case 'relevantes':
       default: {
         // Relevancia = cercanía al usuario (su zona/barrio). Sin geolocalización,
-        // se queda como "más recientes" (el orden en que ya vienen).
+        // se queda como "más recientes" (el orden en que ya vienen). «Près de
+        // moi» pide la ubicación; «relevantes» solo la usa si ya estaba permitida.
         if (!this.userLocated()) return rows;
         const c = this.center();
         return rows.sort(
@@ -455,11 +448,7 @@ export class QuebecCityComponent implements OnInit, OnDestroy {
   readonly visibleProperties = computed(() => {
     const rows = this.sortedProperties();
     if (!this.filters().onlyScanned) return rows;
-    return rows.filter(
-      (p) =>
-        (p.property_dimensions?.length ?? 0) > 0 ||
-        (p.property_media ?? []).some((m) => m.media_type === 'tour_3d'),
-    );
+    return rows.filter(isScanned);
   });
 
   readonly selectedProperty = computed(
@@ -537,7 +526,7 @@ export class QuebecCityComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     void this.load();
-    this.locateUser();
+    void this.localizarSiPermitido();
     // El mapa solo se instancia en las vistas que lo muestran (@if): nunca se
     // crea un MapLibre para ocultarlo con display:none.
     this.mqWide = window.matchMedia('(min-width: 1024px)');
@@ -664,15 +653,62 @@ export class QuebecCityComponent implements OnInit, OnDestroy {
     }
   }
 
-  private locateUser(): void {
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        this.center.set({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-        this.userLocated.set(true);
-      },
-      () => {},
-      { enableHighAccuracy: false, timeout: 5000 },
-    );
+  /**
+   * Al abrir no se pide la ubicación: solo se usa si el navegador ya la tiene
+   * permitida. Si la URL trae orden=cerca sin ese permiso, se vuelve a
+   * «relevantes» (pedirla aquí sería pedirla al abrir).
+   */
+  private async localizarSiPermitido(): Promise<void> {
+    const estado = await navigator.permissions
+      ?.query({ name: 'geolocation' })
+      .then((p) => p.state)
+      .catch(() => 'prompt' as const);
+    if (estado === 'granted') {
+      await this.localizar().catch(() => undefined);
+    } else if (this.sort() === 'cerca') {
+      this.sort.set('relevantes');
+    }
   }
+
+  /** «Près de moi»: el usuario lo pide, así que aquí sí se pregunta. */
+  async cambiarOrden(ev: MatSelectChange): Promise<void> {
+    const orden = ev.value as SortMode;
+    if (orden !== 'cerca' || this.userLocated()) {
+      this.sort.set(orden);
+      return;
+    }
+    const anterior = this.sort();
+    this.localizando.set(true);
+    try {
+      await this.localizar();
+      this.sort.set('cerca');
+    } catch (e) {
+      // El select ya enseña «Près de moi»: vuelve al orden que sigue vigente.
+      ev.source.value = anterior;
+      const denegada = (e as GeolocationPositionError | undefined)?.code === 1;
+      this.snack.open(
+        this.i18n.translate(denegada ? 'property.sort.nearDenied' : 'property.sort.nearError'),
+        this.i18n.translate('common.close'),
+        { panelClass: 'snack--error', politeness: 'assertive', duration: 8000 },
+      );
+    } finally {
+      this.localizando.set(false);
+    }
+  }
+
+  private localizar(): Promise<void> {
+    return new Promise((ok, ko) => {
+      if (!navigator.geolocation) return ko(undefined);
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          this.center.set({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+          this.userLocated.set(true);
+          ok();
+        },
+        ko,
+        { enableHighAccuracy: false, timeout: 10000 },
+      );
+    });
+  }
+
 }

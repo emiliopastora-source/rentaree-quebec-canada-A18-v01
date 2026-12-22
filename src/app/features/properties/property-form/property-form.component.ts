@@ -23,6 +23,7 @@ import {
 import { errorMessage } from '../../../core/util/errors';
 import { PhotoPickerComponent } from '../shared/photo-picker.component';
 import { AppHeaderComponent } from '../../../core/layout/app-header.component';
+import { ConCambiosSinGuardar } from '../../../core/guards/cambios-sin-guardar.guard';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -34,6 +35,7 @@ import { MatSelectModule } from '@angular/material/select';
 @Component({
   selector: 'app-property-form',
   standalone: true,
+  host: { '(window:beforeunload)': 'alCerrarPestana($event)' },
   imports: [
     ReactiveFormsModule, RouterLink, TranslocoDirective,
     MatButtonModule, MatCheckboxModule, MatChipsModule, MatFormFieldModule, MatInputModule, MatSelectModule,
@@ -316,7 +318,7 @@ import { MatSelectModule } from '@angular/material/select';
     }
   `],
 })
-export class PropertyFormComponent implements OnInit {
+export class PropertyFormComponent implements OnInit, ConCambiosSinGuardar {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
   private readonly svc = inject(PropertyService);
@@ -333,6 +335,21 @@ export class PropertyFormComponent implements OnInit {
    */
   readonly id = input<string | undefined>(undefined);
   readonly isEdit = computed(() => !!this.id());
+
+  /**
+   * Hay algo tecleado o fotos elegidas que no se han guardado. Mientras se guarda
+   * (busy) no cuenta: al terminar, la edición navega a la ficha. Tras dar de alta
+   * (created) tampoco: la pantalla de éxito ya no tiene nada pendiente.
+   */
+  hayCambiosSinGuardar(): boolean {
+    if (this.busy() || this.created()) return false;
+    return this.form.dirty || (this.picker()?.files().length ?? 0) > 0;
+  }
+
+  /** Cerrar o recargar la pestaña con cambios: el navegador pide confirmación. */
+  alCerrarPestana(e: BeforeUnloadEvent): void {
+    if (this.hayCambiosSinGuardar()) e.preventDefault();
+  }
 
   private readonly picker = viewChild(PhotoPickerComponent);
 

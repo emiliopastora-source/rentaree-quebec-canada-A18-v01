@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Profile } from '../models/database.types';
 import { SupabaseService } from '../supabase/supabase.service';
+import { aJpeg } from './imagenes';
 
 /**
  * La foto de perfil en Storage: avatars/<id del perfil>/<uuid>.jpg, y su ruta en
@@ -81,17 +82,8 @@ export async function recortarAvatar(archivo: File, lado: number): Promise<Blob>
   try {
     const s = Math.min(bmp.width, bmp.height);
     const out = Math.min(lado, s);
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = out;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Canvas 2D unavailable');
-    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--cream').trim() || 'white';
-    ctx.fillRect(0, 0, out, out);
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, out, out);
-    return await new Promise<Blob>((ok, ko) =>
-      canvas.toBlob((b) => (b ? ok(b) : ko(new Error('JPEG encoding failed'))), 'image/jpeg', 0.86),
-    );
+    const recorte = { x: (bmp.width - s) / 2, y: (bmp.height - s) / 2, ancho: s, alto: s };
+    return await aJpeg(bmp, recorte, out, out, 0.86);
   } finally {
     bmp.close();
   }

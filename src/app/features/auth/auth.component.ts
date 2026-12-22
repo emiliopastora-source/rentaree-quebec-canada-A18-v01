@@ -15,6 +15,29 @@ import { AuthService, rutaVolver } from '../../core/auth/auth.service';
 import { AppHeaderComponent } from '../../core/layout/app-header.component';
 import { PHONE_PATTERN } from '../../core/config/constants';
 
+/**
+ * Códigos de error de Supabase Auth con texto propio. Se reconocen por el código
+ * (error.code), que es estable, no por el mensaje en inglés.
+ */
+const ERRORES_AUTH: Record<string, string> = {
+  invalid_credentials: 'auth.errors.invalidCredentials',
+  user_already_exists: 'auth.errors.alreadyRegistered',
+  email_exists: 'auth.errors.alreadyRegistered',
+  email_not_confirmed: 'auth.errors.emailNotConfirmed',
+  weak_password: 'auth.errors.weakPassword',
+  email_address_invalid: 'auth.errors.invalidEmail',
+  over_request_rate_limit: 'auth.errors.rateLimit',
+  over_email_send_rate_limit: 'auth.errors.rateLimit',
+  user_banned: 'auth.errors.deactivated',
+};
+
+/** Lo mínimo que se lee de un AuthError. */
+interface ErrorAuth {
+  code?: string;
+  name?: string;
+  message: string;
+}
+
 @Component({
   selector: 'app-auth',
   standalone: true,
@@ -262,14 +285,9 @@ export class AuthComponent {
     await this.run(async () => {
       const { email, password } = this.loginForm.getRawValue();
       const { data, error } = await this.auth.signInWithEmail(email, password);
-      if (error) {
-        // El ban de Auth: la contraseña es correcta, pero la cuenta está desactivada.
-        if (error.code === 'user_banned' || /banned/i.test(error.message)) {
-          this.errorKey.set('auth.errors.deactivated');
-          return;
-        }
-        return this.showError(error.message);
-      }
+      // El ban de Auth (user_banned): la contraseña es correcta, pero la cuenta
+      // está desactivada. showError lo traduce como los demás códigos.
+      if (error) return this.showError(error);
       // Segunda capa: un perfil inactivo cuyo ban faltara también se rechaza.
       await this.auth.loadProfile(data.user.id);
       if (this.auth.cuentaDesactivada()) return;
@@ -291,7 +309,7 @@ export class AuthComponent {
         lastName: v.lastName,
         phone: v.phone,
       });
-      if (error) return this.showError(error.message);
+      if (error) return this.showError(error);
 
       if (data.session) {
         await this.irAlDestino();
@@ -307,7 +325,7 @@ export class AuthComponent {
     this.busy.set(true);
     const { error } = await this.auth.signInWithGoogle(this.destino());
     if (error) {
-      this.showError(error.message);
+      this.showError(error);
       this.busy.set(false);
     }
     // Si no hay error, el navegador redirige a Google.
@@ -340,23 +358,15 @@ export class AuthComponent {
   }
 
   /**
-   * Supabase devuelve los errores de auth en inglés y sin código estable, así que
-   * se reconocen por su texto. Lo que no se reconoce se muestra tal cual (en inglés):
-   * es preferible a esconder la causa real detrás de un mensaje genérico.
+   * Traduce un error de Auth por su código. Un fallo de red (AuthRetryableFetchError,
+   * sin código) pide revisar la conexión. Lo que no se reconoce se muestra tal cual,
+   * en inglés: es preferible a esconder la causa real tras un mensaje genérico.
    */
-  private showError(message: string): void {
-    const key = this.errorKeyFor(message);
+  private showError(error: ErrorAuth): void {
+    const key =
+      (error.code && ERRORES_AUTH[error.code]) ||
+      (error.name === 'AuthRetryableFetchError' ? 'common.checkConnection' : null);
     this.errorKey.set(key);
-    this.errorText.set(key ? null : message);
-  }
-
-  private errorKeyFor(message: string): string | null {
-    const m = message.toLowerCase();
-    if (m.includes('invalid login credentials')) return 'auth.errors.invalidCredentials';
-    if (m.includes('already registered') || m.includes('already been registered'))
-      return 'auth.errors.alreadyRegistered';
-    if (m.includes('email not confirmed')) return 'auth.errors.emailNotConfirmed';
-    if (m.includes('password')) return 'auth.errors.weakPassword';
-    return null;
+    this.errorText.set(key ? null : error.message);
   }
 }

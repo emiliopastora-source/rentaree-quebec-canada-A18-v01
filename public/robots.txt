@@ -1,0 +1,11 @@
+# Rentaree: las páginas públicas se indexan; las de cuenta y gestión, no.
+User-agent: *
+Disallow: /auth
+Disallow: /completar-perfil
+Disallow: /perfil
+Disallow: /escaner
+Disallow: /admin
+Disallow: /quebec-city/nueva
+Disallow: /propiedad/*/editar
+
+Sitemap: https://rentaree.ca/sitemap.xml

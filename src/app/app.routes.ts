@@ -14,9 +14,8 @@ export const routes: Routes = [
       import('./features/landing/landing.component').then((m) => m.LandingComponent),
   },
   {
+    // También la página 404: su ruta '**' es la última de material.routes.ts.
     path: '',
     loadChildren: () => import('./material.routes').then((m) => m.MATERIAL_ROUTES),
   },
-
-  { path: '**', redirectTo: '' },
 ];

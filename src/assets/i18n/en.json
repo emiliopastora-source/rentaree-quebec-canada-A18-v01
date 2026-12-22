@@ -14,7 +14,8 @@
     "genericError": "Something went wrong. Please try again.",
     "close": "Close",
     "retry": "Try again",
-    "checkConnection": "Check your connection, then try again."
+    "checkConnection": "Check your connection, then try again.",
+    "unsavedChanges": "You have unsaved changes. Leave anyway?"
   },
   "nav": {
     "properties": "Properties",
@@ -96,7 +97,9 @@
       "alreadyRegistered": "That email is already registered. Sign in instead.",
       "emailNotConfirmed": "Confirm your email before signing in.",
       "weakPassword": "The password does not meet the requirements.",
-      "deactivated": "This account is deactivated: you are not allowed to access the application. To have it reactivated, contact the Rentaree administration."
+      "deactivated": "This account is deactivated: you are not allowed to access the application. To have it reactivated, contact the Rentaree administration.",
+      "invalidEmail": "This email address is not valid.",
+      "rateLimit": "Too many attempts. Wait a few minutes, then try again."
     },
     "continue": "Sign in or create an account to continue."
   },
@@ -106,7 +109,9 @@
       "lead": "We need your phone number to publish properties and schedule scanning visits.",
       "phone": "Phone",
       "hint": "Enter a valid phone number.",
-      "submit": "Save and continue"
+      "submit": "Save and continue",
+      "leadPublish": "Your phone number will be the contact on your listings. Add it to publish.",
+      "later": "Later"
     },
     "title": "My profile",
     "lead": "Your contact details, your photo and your password.",
@@ -310,7 +315,11 @@
       "relevant": "Most relevant",
       "recent": "Most recent",
       "priceAsc": "Price: low to high",
-      "priceDesc": "Price: high to low"
+      "priceDesc": "Price: high to low",
+      "near": "Nearest to me",
+      "locating": "Finding your location…",
+      "nearDenied": "Location is blocked. Allow it in your browser to sort by distance.",
+      "nearError": "Your location could not be found. Try again."
     },
     "notice": {
       "completePhone": "Add your phone number so you can publish properties.",
@@ -823,5 +832,10 @@
     "errors": {
       "load": "The map's properties could not be loaded."
     }
+  },
+  "notFound": {
+    "title": "Page not found",
+    "lead": "This address does not exist or has changed.",
+    "properties": "See the properties"
   }
 }

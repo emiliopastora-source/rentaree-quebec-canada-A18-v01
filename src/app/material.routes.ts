@@ -11,6 +11,8 @@ import { MatDialog } from '@angular/material/dialog';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MAT_SNACK_BAR_DEFAULT_OPTIONS, MatSnackBar } from '@angular/material/snack-bar';
 import { authGuard } from './core/guards/auth.guard';
+import { cambiosSinGuardarGuard } from './core/guards/cambios-sin-guardar.guard';
+import { perfilCompletoGuard } from './core/guards/perfil-completo.guard';
 import { publicGuard } from './core/guards/public.guard';
 import { roleGuard } from './core/guards/role.guard';
 import { LanguageService, LOCALES } from './core/i18n/language.service';
@@ -93,7 +95,8 @@ export const MATERIAL_ROUTES: Routes = [
       {
         path: 'quebec-city/nueva',
         title: 'property.form.title',
-        canActivate: [authGuard],
+        canActivate: [authGuard, perfilCompletoGuard],
+        canDeactivate: [cambiosSinGuardarGuard],
         loadComponent: () =>
           import('./features/properties/property-form/property-form.component').then(
             (m) => m.PropertyFormComponent,
@@ -112,7 +115,8 @@ export const MATERIAL_ROUTES: Routes = [
         // Mismo formulario que el alta, en modo edición (precarga + update).
         path: 'propiedad/:id/editar',
         title: 'property.form.editTitle',
-        canActivate: [authGuard],
+        canActivate: [authGuard, perfilCompletoGuard],
+        canDeactivate: [cambiosSinGuardarGuard],
         loadComponent: () =>
           import('./features/properties/property-form/property-form.component').then(
             (m) => m.PropertyFormComponent,
@@ -141,6 +145,17 @@ export const MATERIAL_ROUTES: Routes = [
         canActivate: [roleGuard(['administrador'])],
         loadComponent: () =>
           import('./features/admin/admin.component').then((m) => m.AdminComponent),
+      },
+      {
+        // Cualquier otra dirección: página 404 (antes llevaba a la landing sin
+        // decir nada). publicGuard, para que la barra no cambie al resolver la sesión.
+        path: '**',
+        title: 'notFound.title',
+        canActivate: [publicGuard],
+        loadComponent: () =>
+          import('./features/no-encontrada/no-encontrada.component').then(
+            (m) => m.NoEncontradaComponent,
+          ),
       },
     ],
   },

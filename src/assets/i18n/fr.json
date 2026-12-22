@@ -14,7 +14,8 @@
     "genericError": "Une erreur est survenue. Veuillez réessayer.",
     "close": "Fermer",
     "retry": "Réessayer",
-    "checkConnection": "Vérifiez votre connexion, puis réessayez."
+    "checkConnection": "Vérifiez votre connexion, puis réessayez.",
+    "unsavedChanges": "Vous avez des modifications non enregistrées. Quitter quand même ?"
   },
   "nav": {
     "properties": "Propriétés",
@@ -96,7 +97,9 @@
       "alreadyRegistered": "Ce courriel est déjà inscrit. Connectez-vous.",
       "emailNotConfirmed": "Confirmez votre courriel avant de vous connecter.",
       "weakPassword": "Le mot de passe ne respecte pas les exigences.",
-      "deactivated": "Ce compte est désactivé : vous n'avez pas l'autorisation d'accéder à l'application. Pour le réactiver, communiquez avec l'administration de Rentaree."
+      "deactivated": "Ce compte est désactivé : vous n'avez pas l'autorisation d'accéder à l'application. Pour le réactiver, communiquez avec l'administration de Rentaree.",
+      "invalidEmail": "Cette adresse courriel n'est pas valide.",
+      "rateLimit": "Trop de tentatives. Patientez quelques minutes, puis réessayez."
     },
     "continue": "Connectez-vous ou créez un compte pour continuer."
   },
@@ -106,7 +109,9 @@
       "lead": "Nous avons besoin de votre numéro de téléphone pour publier des propriétés et planifier les visites de numérisation.",
       "phone": "Téléphone",
       "hint": "Saisissez un numéro de téléphone valide.",
-      "submit": "Enregistrer et continuer"
+      "submit": "Enregistrer et continuer",
+      "leadPublish": "Votre téléphone sera le contact de vos annonces. Ajoutez-le pour publier.",
+      "later": "Plus tard"
     },
     "title": "Mon profil",
     "lead": "Vos coordonnées, votre photo et votre mot de passe.",
@@ -310,7 +315,11 @@
       "relevant": "Plus pertinentes",
       "recent": "Plus récentes",
       "priceAsc": "Prix croissant",
-      "priceDesc": "Prix décroissant"
+      "priceDesc": "Prix décroissant",
+      "near": "Près de moi",
+      "locating": "Localisation en cours…",
+      "nearDenied": "La localisation est bloquée. Autorisez-la dans votre navigateur pour trier par proximité.",
+      "nearError": "Impossible d'obtenir votre position. Réessayez."
     },
     "notice": {
       "completePhone": "Ajoutez votre numéro de téléphone pour pouvoir publier des propriétés.",
@@ -823,5 +832,10 @@
     "errors": {
       "load": "Impossible de charger les propriétés de la carte."
     }
+  },
+  "notFound": {
+    "title": "Page introuvable",
+    "lead": "Cette adresse n'existe pas ou a changé.",
+    "properties": "Voir les propriétés"
   }
 }

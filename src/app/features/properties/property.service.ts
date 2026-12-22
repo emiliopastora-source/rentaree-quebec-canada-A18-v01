@@ -12,24 +12,9 @@ import {
   UserRole,
 } from '../../core/models/database.types';
 import { PropertyFilters } from './property-filters';
-
-/** Distancia aproximada en km entre dos coordenadas (fórmula haversine). */
-function distanceKm(
-  lat1: number,
-  lng1: number,
-  lat2: number | null,
-  lng2: number | null,
-): number {
-  if (lat2 == null || lng2 == null) return Infinity;
-  const R = 6371;
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLng = toRad(lng2 - lng1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(a));
-}
+import { PHOTO_BUCKET_MAX_BYTES } from '../../core/config/constants';
+import { reducirFoto } from '../../core/util/imagenes';
+import { distanceKm } from '../../core/util/distancia';
 
 type CamposContacto = 'contact_first_name' | 'contact_last_name' | 'contact_phone' | 'contact_email';
 
@@ -90,6 +75,21 @@ export function canEditProperty(
 }
 
 /** Datos para crear una propiedad (sin expediente: lo pone el trigger). */
+/**
+ * Prepara una foto para subirla: reducida a FOTO_LADO_MAX y re-codificada como
+ * JPEG, lo que además borra el EXIF (GPS incluido). Si el navegador no puede
+ * decodificarla, sube el original, siempre que quepa en el bucket.
+ */
+async function prepararFoto(file: File): Promise<{ cuerpo: Blob; tipo: string; ext: string }> {
+  try {
+    return { cuerpo: await reducirFoto(file), tipo: 'image/jpeg', ext: 'jpg' };
+  } catch (e) {
+    if (file.size > PHOTO_BUCKET_MAX_BYTES) throw e;
+    const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+    return { cuerpo: file, tipo: file.type, ext };
+  }
+}
+
 export interface NewPropertyInput {
   property_type: PropertyType;
   status: PropertyStatus;
@@ -255,10 +255,10 @@ export class PropertyService {
 
     try {
       for (const [i, file] of files.entries()) {
-        const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+        const { cuerpo, tipo, ext } = await prepararFoto(file);
         const path = `${propertyId}/${crypto.randomUUID()}.${ext}`;
-        const { error } = await bucket.upload(path, file, {
-          contentType: file.type,
+        const { error } = await bucket.upload(path, cuerpo, {
+          contentType: tipo,
           upsert: false,
         });
         if (error) throw error;

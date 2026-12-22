@@ -50,6 +50,11 @@ that is not saved yet (the admin dialog's chosen photo). It is decorative
 **Routing** ([app.routes.ts](src/app/app.routes.ts)) is fully lazy — every route uses `loadComponent`. The landing sits there alone; auth and every app screen hang off [material.routes.ts](src/app/material.routes.ts), lazily loaded with the Material providers (see the visual system). **Public routes** (`/mapa`, `/quebec-city`, `/propiedad/:id`) attach `publicGuard`; protected routes (publishing, editing,
 `/perfil`…) attach `authGuard`; role-restricted routes (`/escaner`, `/admin`) attach `roleGuard([...])`. **`/mapa` (the Carte vivante) is the post-login landing:** sign-in, profile completion, the
 OAuth `redirectTo` and `roleGuard`'s fallback all go there, so Supabase Auth's redirect allowlist must include `/mapa`.
+- **Publishing and editing** (`/quebec-city/nueva`, `/propiedad/:id/editar`) also attach `perfilCompletoGuard`
+  and `cambiosSinGuardarGuard` (see the auth flow and the form below).
+- **Any other URL** shows a 404 page ([no-encontrada.component.ts](src/app/features/no-encontrada/no-encontrada.component.ts)).
+  It is the `**` route, last in `material.routes.ts`. Vercel answers every path with `index.html` and a 200, so the
+  page sets `<meta name="robots" content="noindex">` while it is shown.
 
 **Coming back after sign-in (`?volver=`).** `authGuard`/`roleGuard` send a visitor to `/auth?volver=<the url they asked
 for>`, and the contact and "Se connecter" links do the same. The auth screen then says why it is asking
@@ -62,13 +67,16 @@ for>`, and the contact and "Se connecter" links do the same. The auth screen the
 **`core/` = cross-cutting singletons, `features/` = routed screens.**
 - [core/supabase/supabase.service.ts](src/app/core/supabase/supabase.service.ts) — single `SupabaseClient` (PKCE flow, `detectSessionInUrl` for OAuth redirects). Everything else reaches Supabase through `inject(SupabaseService).client`.
 - [core/auth/auth.service.ts](src/app/core/auth/auth.service.ts) — reactive auth state via **signals** (`session`, `profile`, `loading`) and `computed` (`isAuthenticated`, `role`, `needsProfileCompletion`). Subscribes to `onAuthStateChange` to stay in sync. Exposes `whenReady()` — a promise guards await before deciding, so async guards never race the initial session fetch.
-- [core/guards/](src/app/core/guards/) — `authGuard` (requires session → `/auth?volver=`), `roleGuard(allowed[])` factory (session + role check → `/mapa`) and `publicGuard` (no session needed). All three `await auth.whenReady()` first.
+- [core/guards/](src/app/core/guards/) — `authGuard` (requires session → `/auth?volver=`), `roleGuard(allowed[])` factory (session + role check → `/mapa`), `publicGuard` (no session needed) and `perfilCompletoGuard` (phone required → `/completar-perfil`). All four `await auth.whenReady()` first.
+  `cambiosSinGuardarGuard` is a `CanDeactivate` for any screen that implements `ConCambiosSinGuardar`: it asks with
+  the browser's own `confirm()` (`common.unsavedChanges`), which is accessible and needs no Material.
   `publicGuard` waits so that a public screen never paints the visitor view and then swaps it, and so that
   `PropertyService` already knows which columns to ask for. On the initial navigation it also sends a deactivated
   account to `/auth` (it used to be `authGuard`'s job on `/mapa`) and applies the Google `volver`.
 - [core/models/database.types.ts](src/app/core/models/database.types.ts) — hand-written interfaces mirroring the Supabase schema (`Profile`, `Property`, `PropertyMedia`, `PropertyDimension`, `ScanRequest`) and union string types (`UserRole`, `PropertyType`, `PropertyStatus`, etc.). Keep these in sync with the DB manually.
 - [core/util/](src/app/core/util/) — `format.ts` (`formatCAD()`, `formatNumber()`, `formatDate()`, `formatDateTime()`, `formatDateParts()`, `buildAddress()`), `geocoding.service.ts` (Nominatim), `safe-url.pipe.ts` (3D embed allowlist), `motion.ts` (lazy `motion`, see below), `maplibre-css.ts` (on-demand MapLibre stylesheet, see below), `local-date-adapter.ts` (imported only by `material.routes.ts`, see the visual system), `errors.ts`,
-  `fotos-perfil.service.ts` (profile photo in Storage, shared by `/perfil` and the admin dialog; see Storage).
+  `fotos-perfil.service.ts` (profile photo in Storage, shared by `/perfil` and the admin dialog; see Storage),
+  `imagenes.ts` (re-encoding before upload, see Storage), `distancia.ts` (`distanceKm()`, haversine).
 - **Supabase errors (`PostgrestError`, `StorageError`) are plain objects, not `Error` instances** — an `instanceof Error` check drops them silently. Services `throw error` as-is; components' `catch` blocks read the text with `errorMessage(e, fallback)` from [errors.ts](src/app/core/util/errors.ts) and put it in `errorText`.
 
 **Features:** `landing/`, `auth/`, `live-map/` (the Carte vivante at `/mapa`, see below), `properties/` (`quebec-city` list+map+split, `property-form`, `property-detail` with the Three.js floor model; `shared/property-media.ts` holds the photo/tour/measured-room helpers both lists use), `scanning/` (scanner panel), `admin/` (scanner assignment, `schedule-dialog`, user management: `user-dialog` + `usuarios.service.ts`),
@@ -87,7 +95,20 @@ for>`, and the contact and "Se connecter" links do the same. The auth screen the
 - [geocoding.service.ts](src/app/core/util/geocoding.service.ts) uses **Nominatim**, which permits at most 1 request/second. That is why the property form only geocodes on an explicit "buscar coordenadas" button press, never on keystroke. Preserve that, or swap the provider.
 - Properties with null `latitude`/`longitude` simply have no pin; `DEFAULT_MAP_CENTER` (Montréal) is the fallback center.
 
-**Auth flow specifics:** email/password sign-up passes `first_name`/`last_name`/`phone` as user metadata; Google OAuth users have no phone, so `needsProfileCompletion` gates them into [complete-profile.component.ts](src/app/features/auth/complete-profile.component.ts) before they can publish. A `profiles` table row is expected to exist per auth user (created by a DB trigger, loaded by `loadProfile`).
+**Auth flow specifics:** email/password sign-up passes `first_name`/`last_name`/`phone` as user metadata. A `profiles` table row is expected to exist per auth user (created by a DB trigger, loaded by `loadProfile`).
+- **Google users have no phone,** so `needsProfileCompletion` sends them to
+  [complete-profile.component.ts](src/app/features/auth/complete-profile.component.ts) at two moments:
+  - **On Google's return.** `signInWithGoogle()` always stores a `volver` (`/mapa` when there is none), so
+    `publicGuard` recognises the return. Without a phone it goes to `/completar-perfil?volver=…`. The user may
+    postpone it ("Plus tard" goes on to `volver`), because browsing and contacting don't need it.
+  - **Before publishing or editing.** `perfilCompletoGuard` sends them to
+    `/completar-perfil?volver=…&motivo=publicar`, which explains why (`leadPublish`). There, "Plus tard" goes to
+    `/mapa`, since `volver` would lead straight back.
+  - After saving it continues to `volver`. `completeProfilePhone()` throws a failed save, and the screen shows it
+    in its persistent `role=alert`. It used to carry on as if it had saved.
+- **Auth errors are recognised by `error.code`,** never by the English message (`ERRORES_AUTH` in
+  [auth.component.ts](src/app/features/auth/auth.component.ts), `ERRORES_PASSWORD` in `/perfil`). A network failure
+  (`AuthRetryableFetchError`, no code) shows `common.checkConnection`. Anything else is shown as Supabase wrote it.
 A **deactivated** account is turned away with `auth.errors.deactivated`, whichever way it arrives:
 - Password sign-in fails with the Auth error code `user_banned` ([auth.component.ts](src/app/features/auth/auth.component.ts)).
 - Google sends it back with `error_code=user_banned` in the URL, which `AuthService` reads on start.
@@ -237,7 +258,7 @@ datepicker locale in sync with the language.
 - **Neutrals:**
   - `--bg` and `--card` for surfaces, `--linen` for fills.
   - `--line`/`--line2` for dividers. `--line-strong` is the only valid control border (≥3:1, WCAG 1.4.11).
-  - `--ink`/`--ink2`/`--ink3` for text.
+  - `--ink`/`--ink2`/`--ink3` for text. `--ink3` reaches 4.5:1 on every neutral surface, `--linen2` included.
   - `--scrim` for overlays on photos. Never hard-code `#fff`/`rgba(255,255,255,…)`.
 - **Light only** (`color-scheme: light`): the reference has no dark mode, so the old one was not carried over.
 
@@ -475,7 +496,7 @@ Vercel project `rentaree` (`prj_9mIf6WBO45gZJ6z5OHnTCQyuEQJv`) in the team **"em
 - **Supabase Auth** must keep `https://rentaree.ca` as its Site URL and `https://rentaree.ca/mapa` in its redirect
   allowlist (see the post-login landing above).
 - **Security headers** live in [vercel.json](vercel.json): `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`,
-  `Permissions-Policy` (geolocation only for the app itself, which the listing uses), and a CSP that only sets
+  `Permissions-Policy` (geolocation only for the app itself, which the listing's "Près de moi" uses), and a CSP that only sets
   `frame-ancestors`, `base-uri`, `object-src` and `form-action`.
   - It doesn't restrict where scripts, styles or images load from yet. A full CSP has to allow Supabase (https and
     wss), OpenFreeMap, Nominatim, Google Fonts, Google avatars, the Matterport/Kuula/Polycam iframes and thumbnails,
@@ -483,6 +504,12 @@ Vercel project `rentaree` (`prj_9mIf6WBO45gZJ6z5OHnTCQyuEQJv`) in the team **"em
     the browser before deploying it.
   - Don't restrict `gyroscope`, `accelerometer`, `fullscreen` or `xr-spatial-tracking` in `Permissions-Policy`:
     the 3D tour iframe receives them through its `allow` attribute.
+- **Search engines.** `public/robots.txt` keeps account and management pages out of the index, and
+  `public/sitemap.xml` lists the fixed public pages. Property pages are not in the sitemap: listing them needs a
+  sitemap generated from the database.
+  - `index.html` carries a meta description and Open Graph tags, in French.
+  - With no server-side rendering they are the same on every page, so a shared property link previews as the
+    site, not as that listing.
 
 ## Supabase
 
@@ -556,8 +583,17 @@ Storage buckets: `property-photos`, `property-videos`, `floor-plans`, `avatars`.
 - **The policy names are historical.** The policies kept their `storage_*_auth` names because the MCP role
   (`postgres`) may create and alter policies on `storage.objects` but can't rename them: it doesn't own the
   table. The SELECT policy is `storage_select_editor`.
+- **Property photos are re-encoded in the browser before upload** (`reducirFoto()` in
+  [imagenes.ts](src/app/core/util/imagenes.ts), called by `PropertyService.uploadPhotos()`).
+  - The long side is cut to 2048 px (`FOTO_LADO_MAX`) and the photo becomes a JPEG at quality 0.85. A 3 MB phone
+    photo becomes about 0.5 MB.
+  - The canvas drops the EXIF metadata: GPS position, device and date. The EXIF orientation is applied first, so
+    the photo is not turned.
+  - The picker therefore accepts files up to 20 MB (`PHOTO_MAX_BYTES`). If the browser cannot decode one, the
+    original is uploaded, but only if it fits the bucket (`PHOTO_BUCKET_MAX_BYTES`).
+  - Photos uploaded before this keep their original size and EXIF.
 - **Bucket limits** mirror `constants.ts`:
-  - `property-photos`: JPEG, PNG or WebP, up to 8 MB;
+  - `property-photos`: JPEG, PNG or WebP, up to 8 MB (`PHOTO_BUCKET_MAX_BYTES`);
   - `property-videos`: MP4, WebM or MOV;
   - `floor-plans`: images or PDF;
   - `avatars`: JPEG, PNG or WebP, up to 2 MB.
@@ -648,12 +684,17 @@ screen became:
     through every toggle. A fresh visit always opens on cards.
   - **So do the filters and the sort,** so Back restores the search and a search can be shared:
     - `q`, `tipo` (a comma list), `min`, `max`, `medidas=1`, `mias=1` and `orden` (absent for
-      `relevantes`).
+      `relevantes`; `cerca` for "Près de moi").
     - They are read from the snapshot when the component is created, and written back by the
       `sincronizarUrl` effect, also with `merge` and `replaceUrl`.
     - Unknown values are dropped, and `mias` applies only with a session.
   - **Each search is numbered** (`peticion`). A slower earlier response that arrives after the latest one is
     discarded, rather than overwriting the results.
+  - **The location is never asked for on opening.**
+    - It is used only if the browser already allows it (Permissions API); `relevantes` then sorts by distance.
+    - Otherwise the user picks "Près de moi" (`cerca`) in the sort select, and only then does the browser ask.
+    - If they refuse, an error snackbar says so and the select goes back to the previous order.
+    - An `orden=cerca` in the URL without that permission falls back to `relevantes`.
   - The map is created only in the views that show it (`@if`). Switching between split and map-only keeps the
     same MapLibre instance, which resizes with its container.
   - The toggle shows text from 1600px; below that it shows icons, with the text kept for screen readers and in
@@ -668,6 +709,10 @@ screen became:
   - For the owner or an admin: "Retirer l'annonce" with an inline confirmation, and "Remettre en ligne" while
     withdrawn.
 - **Form:** Material fields with `mat-error`, and a sticky save bar.
+  - **Unsaved changes are protected.** Leaving with a modified field or a chosen photo asks for confirmation
+    (`hayCambiosSinGuardar()`, `cambiosSinGuardarGuard`). Closing or reloading the tab triggers the browser's own
+    warning (`beforeunload`).
+  - Neither asks while saving, nor after a listing is created.
 - **Scanner:**
   - A KPI strip (next visit, to do, done).
   - Disclosure cards with a calendar tile for each visit.

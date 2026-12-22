@@ -14,7 +14,8 @@
     "genericError": "Algo salió mal. Inténtalo de nuevo.",
     "close": "Cerrar",
     "retry": "Reintentar",
-    "checkConnection": "Revisa tu conexión y vuelve a intentarlo."
+    "checkConnection": "Revisa tu conexión y vuelve a intentarlo.",
+    "unsavedChanges": "Tienes cambios sin guardar. ¿Salir de todos modos?"
   },
   "nav": {
     "properties": "Propiedades",
@@ -96,7 +97,9 @@
       "alreadyRegistered": "Ese correo ya está registrado. Inicia sesión.",
       "emailNotConfirmed": "Confirma tu correo antes de iniciar sesión.",
       "weakPassword": "La contraseña no cumple los requisitos.",
-      "deactivated": "Esta cuenta está desactivada: no tiene permiso para ingresar a la aplicación. Para reactivarla, comuníquese con la administración de Rentaree."
+      "deactivated": "Esta cuenta está desactivada: no tiene permiso para ingresar a la aplicación. Para reactivarla, comuníquese con la administración de Rentaree.",
+      "invalidEmail": "Esta dirección de correo no es válida.",
+      "rateLimit": "Demasiados intentos. Espera unos minutos y vuelve a intentarlo."
     },
     "continue": "Inicia sesión o crea una cuenta para continuar."
   },
@@ -106,7 +109,9 @@
       "lead": "Necesitamos tu teléfono para publicar propiedades y coordinar las visitas de escaneo.",
       "phone": "Teléfono",
       "hint": "Ingresa un teléfono válido.",
-      "submit": "Guardar y continuar"
+      "submit": "Guardar y continuar",
+      "leadPublish": "Tu teléfono será el contacto de tus anuncios. Añádelo para publicar.",
+      "later": "Más tarde"
     },
     "title": "Mi perfil",
     "lead": "Tus datos de contacto, tu foto y tu contraseña.",
@@ -310,7 +315,11 @@
       "relevant": "Más relevantes",
       "recent": "Más recientes",
       "priceAsc": "Precio: menor a mayor",
-      "priceDesc": "Precio: mayor a menor"
+      "priceDesc": "Precio: mayor a menor",
+      "near": "Cerca de mí",
+      "locating": "Buscando tu ubicación…",
+      "nearDenied": "La ubicación está bloqueada. Permítela en tu navegador para ordenar por cercanía.",
+      "nearError": "No se pudo obtener tu ubicación. Vuelve a intentarlo."
     },
     "notice": {
       "completePhone": "Completa tu teléfono para poder publicar propiedades.",
@@ -823,5 +832,10 @@
     "errors": {
       "load": "No se pudieron cargar los inmuebles del mapa."
     }
+  },
+  "notFound": {
+    "title": "Página no encontrada",
+    "lead": "Esta dirección no existe o ha cambiado.",
+    "properties": "Ver las propiedades"
   }
 }

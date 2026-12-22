@@ -74,9 +74,11 @@
 
   --ink: #2b2119;
   --ink2: #5c4f43;
-  /* Referencia #968878 (3.4:1): se oscurece a 4.9:1 para que el texto
-     secundario pequeño cumpla WCAG AA. #968878 queda como borde de control. */
-  --ink3: #7a6c5d;
+  /* Referencia #968878 (3.4:1): se oscurece para que el texto secundario
+     pequeño cumpla WCAG AA (4.5:1) sobre todos los fondos neutros, también
+     --linen2 (4.6:1; el anterior #7a6c5d se quedaba en 4.0:1). #968878 queda
+     como borde de control. */
+  --ink3: #706355;
   --ink4: #c8bcad;
 
   --bg: #f8f4ed;

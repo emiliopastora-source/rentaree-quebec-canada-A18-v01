@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Páginas públicas fijas. Las fichas (/propiedad/<id>) no están: cambian con
+     los anuncios y necesitarían un sitemap generado desde la base. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://rentaree.ca/</loc></url>
+  <url><loc>https://rentaree.ca/mapa</loc></url>
+  <url><loc>https://rentaree.ca/quebec-city</loc></url>
+</urlset>
