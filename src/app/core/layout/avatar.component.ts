@@ -41,7 +41,9 @@ export type PerfilAvatar = Pick<Profile, 'first_name' | 'last_name' | 'avatar_pa
   `],
 })
 export class AvatarComponent {
-  private readonly sb = inject(SupabaseService).client;
+  // Se lee el cliente solo al construir la URL de una foto propia: para eso
+  // hace falta un perfil, y con un perfil el cliente ya cargó.
+  private readonly supabase = inject(SupabaseService);
 
   readonly perfil = input<PerfilAvatar | null | undefined>(null);
   /** Diámetro en px. */
@@ -55,7 +57,7 @@ export class AvatarComponent {
     const previa = this.src();
     if (previa) return previa;
     const p = this.perfil();
-    if (p?.avatar_path) return this.sb.storage.from('avatars').getPublicUrl(p.avatar_path).data.publicUrl;
+    if (p?.avatar_path) return this.supabase.client.storage.from('avatars').getPublicUrl(p.avatar_path).data.publicUrl;
     if (p?.provider_avatar_url) return fotoGoogle(p.provider_avatar_url, this.size());
     return null;
   });

@@ -30,7 +30,8 @@ const STORAGE_KEY = 'rentaree.lang';
 @Injectable({ providedIn: 'root' })
 export class LanguageService {
   private readonly transloco = inject(TranslocoService);
-  private readonly sb = inject(SupabaseService).client;
+  // Crearlo aquí, en el arranque, es lo que empieza a descargar supabase-js.
+  private readonly supabase = inject(SupabaseService);
 
   readonly lang = signal<AppLanguage>(DEFAULT_LANGUAGE);
 
@@ -75,9 +76,10 @@ export class LanguageService {
 
   /** Silencioso a propósito: si falla, el idioma ya está aplicado y en localStorage. */
   private async persistToProfile(lang: AppLanguage): Promise<void> {
-    const { data } = await this.sb.auth.getSession();
+    const sb = await this.supabase.listo();
+    const { data } = await sb.auth.getSession();
     const userId = data.session?.user?.id;
     if (!userId) return;
-    await this.sb.from('profiles').update({ language: lang }).eq('id', userId);
+    await sb.from('profiles').update({ language: lang }).eq('id', userId);
   }
 }

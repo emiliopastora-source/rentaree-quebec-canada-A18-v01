@@ -23,14 +23,15 @@ extracted from the scan itself. A 3D scanning service is also offered to propert
 **After any change, run `ng build` and fix the errors before considering the task done.** There is no linter
 configured, so the compiler is the main automated check; the production build also fails on bundle budgets
 (initial > 1 MB, component styles > 10 kB — worth knowing before adding a heavy dependency).
-- The initial bundle is about 640 kB (155 kB transferred), so every build warns that it is over the 500 kB warning
-  budget. That warning, and "maplibre-gl is not ESM", are expected; any other warning is new.
-- About 265 kB of it is supabase-js, which the guards need before the first screen.
+- The initial bundle is about 425 kB (110 kB transferred): Angular, zone.js, rxjs, Transloco and the bootstrap. The
+  only expected warning is "maplibre-gl is not ESM"; any other warning is new.
+- supabase-js (about 270 kB) is not in it: it is loaded lazily (see `SupabaseService` below). Until 2026-12-22 it
+  was, and the initial bundle weighed 640 kB.
 
 **Tests and CI (since 2026-12-22).**
 - The specs cover the pure helpers and the rules that are easy to break unnoticed: `rutaVolver()`, the guards, the
   tour allowlist, `saveDimensions()`/`saveTours()` (against a fake Supabase client), `layoutRooms()`, the date
-  adapter, the formatting and the scanner panel's two save buttons.
+  adapter, the formatting, the scanner panel's two save buttons and the lazy Supabase client.
 - Every push to `main` and every pull request runs
   [.github/workflows/ci.yml](.github/workflows/ci.yml): the translation check, `ng build` and `npm run test:ci`, on
   Node 24 (the version Vercel builds with).
@@ -70,6 +71,8 @@ There is no app shell: the top bar is [app-header.component.ts](src/app/core/lay
   buttons are the `.btn` primitive. The account menu (the avatar button, also shown on mobile) is a hand-rolled
   disclosure: a button with `aria-expanded` that shows a list of links. It closes on Escape (focus back on the button),
   on a click outside, and when focus leaves it. It leads to `/perfil`.
+- While `AuthService` is still reading the session (`loading()`), the "Se connecter" link keeps its place but is
+  invisible (`.espera`), so a signed-in user never sees it flash before their account menu.
 - On a visitor with no session it shows the two public modes and a "Se connecter" link (`/auth?volver=<current url>`)
   instead of the account menu and "Publier"; the brand then leads to the landing instead of `/mapa`. On `/auth` that
   link keeps the `volver` it already had, and from the landing it carries none.
@@ -98,7 +101,16 @@ for>`, and the contact and "Se connecter" links do the same. The auth screen the
   `sessionStorage`, and `publicGuard` consumes it once the session exists (`tomarVolver()`).
 
 **`core/` = cross-cutting singletons, `features/` = routed screens.**
-- [core/supabase/supabase.service.ts](src/app/core/supabase/supabase.service.ts) — single `SupabaseClient` (PKCE flow, `detectSessionInUrl` for OAuth redirects). Everything else reaches Supabase through `inject(SupabaseService).client`.
+- [core/supabase/supabase.service.ts](src/app/core/supabase/supabase.service.ts) — single `SupabaseClient` (PKCE flow, `detectSessionInUrl` for OAuth redirects). Everything else reaches Supabase through `inject(SupabaseService)`.
+  - **supabase-js is loaded lazily** (since 2026-12-22), with an `import()` that starts at bootstrap, because
+    `LanguageService` creates the service there. The landing paints without waiting for it.
+  - `listo()` resolves with the client. `client` returns it once loaded and **throws before that**.
+  - `AuthService.init()` awaits `listo()`, and every guard awaits `whenReady()`, so a screen behind a guard always
+    finds the client loaded. Its services may read `.client` in a field initializer.
+  - Code that can run before that awaits `listo()` or reads `.client` only when it needs it: `AuthService`'s
+    sign-in methods (`/auth` has no guard), `LanguageService.persistToProfile()` and `app-avatar`.
+  - Nothing in the initial bundle may import a *value* from `@supabase/supabase-js`, only types
+    (`import type`). One value import would pull the whole library back in; check the build's initial total.
 - [core/auth/auth.service.ts](src/app/core/auth/auth.service.ts) — reactive auth state via **signals** (`session`, `profile`, `loading`) and `computed` (`isAuthenticated`, `role`, `needsProfileCompletion`). Subscribes to `onAuthStateChange` to stay in sync. Exposes `whenReady()` — a promise guards await before deciding, so async guards never race the initial session fetch.
 - [core/guards/](src/app/core/guards/) — `authGuard` (requires session → `/auth?volver=`), `roleGuard(allowed[])` factory (session + role check → `/mapa`), `publicGuard` (no session needed) and `perfilCompletoGuard` (phone required → `/completar-perfil`). All four `await auth.whenReady()` first.
   `cambiosSinGuardarGuard` is a `CanDeactivate` for any screen that implements `ConCambiosSinGuardar`: it asks with
@@ -583,11 +595,12 @@ Vercel project `rentaree` (`prj_9mIf6WBO45gZJ6z5OHnTCQyuEQJv`) in the team **"em
 ## Supabase
 
 Project ref `tynndbmnxeuhqasyppnq`.
-- **No MCP access since the ownership change (2026-12-22).** The Supabase MCP connector sees only "mynhar's Org",
-  which has no projects, and refuses this project ("You do not have permission"). Probably the project moved to
-  another organization, like the Vercel project and the repository. Until the connector's account is given access,
-  nothing on the database can be changed or checked from here: migrations, policies, advisors, the
-  `admin-usuarios` deploy.
+- **Organization.** The project lives in **"emiliopastora-source's Org"** (`rpdrirgbahymfkwbqamw`), together with an
+  unrelated project, `Estimation3D`. It moved there with the Vercel project and the repository.
+- **The Supabase MCP connector reaches only the one organization chosen when it was authorized.** Authorized for
+  "mynhar's Org", it refused this project ("You do not have permission"), even though the user is an admin of
+  the new organization. It was reconnected for `emiliopastora-source` on 2026-12-22. If the refusal comes back,
+  reconnect it in claude.ai's connector settings and pick that organization on Supabase's authorization page.
 - Pending database work from the 2026-12 review:
   - a `CHECK` on `property_media.embed_url`, and `tour_3d` and `property_dimensions` writes reserved to the
     assigned scanner or an admin (see the tour allowlist);

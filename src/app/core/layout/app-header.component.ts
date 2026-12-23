@@ -99,8 +99,10 @@ import { BrandComponent } from './brand.component';
             </div>
           </div>
         } @else {
+          <!-- Mientras se lee la sesión, el enlace guarda su sitio sin verse: así un
+               usuario con sesión no ve aparecer «Se connecter» y cambiar a su cuenta. -->
           <a routerLink="/auth" [queryParams]="{ volver: volver() }" routerLinkActive="on" ariaCurrentWhenActive="page"
-            class="btn btn--pri entrar">{{ t('nav.signIn') }}</a>
+            class="btn btn--pri entrar" [class.espera]="auth.loading()">{{ t('nav.signIn') }}</a>
         }
       </header>
 
@@ -131,7 +133,8 @@ import { BrandComponent } from './brand.component';
             <span>{{ t('nav.publish') }}</span>
           </a>
         } @else {
-          <a routerLink="/auth" [queryParams]="{ volver: volver() }" routerLinkActive="on" ariaCurrentWhenActive="page">
+          <a routerLink="/auth" [queryParams]="{ volver: volver() }" routerLinkActive="on" ariaCurrentWhenActive="page"
+            [class.espera]="auth.loading()">
             <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
             <span>{{ t('nav.signIn') }}</span>
           </a>
@@ -141,6 +144,8 @@ import { BrandComponent } from './brand.component';
   `,
   changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
+    /* visibility también lo saca del orden de tabulación y de los lectores de pantalla. */
+    .espera { visibility: hidden; }
     .top {
       position: sticky; top: 0; z-index: var(--z-top);
       display: flex; align-items: center; gap: 22px;

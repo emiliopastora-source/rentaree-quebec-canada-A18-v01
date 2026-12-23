@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Session } from '@supabase/supabase-js';
+import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { SupabaseService } from '../supabase/supabase.service';
 import { LanguageService } from '../i18n/language.service';
 import { Profile, UserRole } from '../models/database.types';
@@ -44,7 +44,7 @@ function vieneDeCuentaBaneada(): boolean {
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private readonly sb = inject(SupabaseService).client;
+  private readonly supabase = inject(SupabaseService);
   private readonly language = inject(LanguageService);
   private readonly router = inject(Router);
 
@@ -70,18 +70,19 @@ export class AuthService {
 
   private readonly ready: Promise<void>;
 
+  /**
+   * El cliente ya cargado. Solo se usa donde hay sesión, o detrás de un guard:
+   * en los dos casos init() ya lo esperó.
+   */
+  private get sb(): SupabaseClient {
+    return this.supabase.client;
+  }
+
   constructor() {
     this.ready = this.init();
-
-    // Mantiene el estado sincronizado ante login/logout/refresh y el redirect de OAuth.
-    this.sb.auth.onAuthStateChange((_event, session) => {
-      this.session.set(session);
-      if (session?.user) {
-        void this.loadProfile(session.user.id);
-      } else {
-        this.profile.set(null);
-      }
-    });
+    // Si supabase-js no llega a cargar, la barra superior deja de esperar y
+    // muestra «Se connecter»; los guards siguen recibiendo el error.
+    this.ready.catch(() => this.loading.set(false));
 
     // Un usuario desactivado con la app abierta conserva su token hasta una
     // hora (RLS ya le niega los datos). Al volver a la pestaña se revisa su
@@ -100,7 +101,20 @@ export class AuthService {
   }
 
   private async init(): Promise<void> {
-    const { data } = await this.sb.auth.getSession();
+    // supabase-js se carga en diferido (ver SupabaseService).
+    const sb = await this.supabase.listo();
+
+    // Mantiene el estado sincronizado ante login/logout/refresh y el redirect de OAuth.
+    sb.auth.onAuthStateChange((_event, session) => {
+      this.session.set(session);
+      if (session?.user) {
+        void this.loadProfile(session.user.id);
+      } else {
+        this.profile.set(null);
+      }
+    });
+
+    const { data } = await sb.auth.getSession();
     this.session.set(data.session);
     if (data.session?.user) {
       await this.loadProfile(data.session.user.id);
@@ -129,9 +143,11 @@ export class AuthService {
   }
 
   // --- Autenticación ---
+  // /auth no tiene guard: estos métodos esperan al cliente por si aún no cargó.
 
-  signUpWithEmail(d: SignUpData) {
-    return this.sb.auth.signUp({
+  async signUpWithEmail(d: SignUpData) {
+    const sb = await this.supabase.listo();
+    return sb.auth.signUp({
       email: d.email,
       password: d.password,
       options: {
@@ -140,16 +156,18 @@ export class AuthService {
     });
   }
 
-  signInWithEmail(email: string, password: string) {
-    return this.sb.auth.signInWithPassword({ email, password });
+  async signInWithEmail(email: string, password: string) {
+    const sb = await this.supabase.listo();
+    return sb.auth.signInWithPassword({ email, password });
   }
 
   /** `volver`: la ruta a la que llevarlo al regresar (ver publicGuard). */
-  signInWithGoogle(volver?: string | null) {
+  async signInWithGoogle(volver?: string | null) {
     // Siempre se guarda (por defecto /mapa): así publicGuard reconoce la vuelta
     // de Google, aunque no hubiera página a la que volver.
     sessionStorage.setItem(CLAVE_VOLVER, rutaVolver(volver) ?? '/mapa');
-    return this.sb.auth.signInWithOAuth({
+    const sb = await this.supabase.listo();
+    return sb.auth.signInWithOAuth({
       provider: 'google',
       options: {
         redirectTo: `${window.location.origin}/mapa`,
