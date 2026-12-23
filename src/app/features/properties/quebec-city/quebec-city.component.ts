@@ -1,9 +1,12 @@
 import {
   Component,
+  ElementRef,
+  Injector,
   OnDestroy,
   OnInit,
   TemplateRef,
   ViewContainerRef,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -25,7 +28,7 @@ import { MatSelectChange, MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { AuthService } from '../../../core/auth/auth.service';
-import { PropertyService, PropertyCard } from '../property.service';
+import { OpcionesBusqueda, PropertyService, PropertyCard } from '../property.service';
 import { PropertyFilters, EMPTY_FILTERS } from '../property-filters';
 import { PROPERTY_TYPES, DEFAULT_MAP_CENTER } from '../../../core/config/constants';
 import { PropertyType } from '../../../core/models/database.types';
@@ -33,8 +36,6 @@ import { PropertyListComponent } from './property-list.component';
 import { PropertyMapComponent } from './property-map.component';
 import { PropertyCardComponent } from '../shared/property-card.component';
 import { AppHeaderComponent } from '../../../core/layout/app-header.component';
-import { distanceKm } from '../../../core/util/distancia';
-import { isScanned } from '../shared/property-media';
 
 /**
  * Tres vistas: solo tarjetas (por defecto), tarjetas + mapa (ventana dividida)
@@ -46,6 +47,8 @@ const VISTAS: readonly ViewMode[] = ['tarjetas', 'dividida', 'mapa'];
 type SortMode = 'relevantes' | 'cerca' | 'recientes' | 'precio-asc' | 'precio-desc';
 const ORDENES: readonly SortMode[] = ['relevantes', 'cerca', 'recientes', 'precio-asc', 'precio-desc'];
 const VALORES_TIPO = PROPERTY_TYPES.map((t) => t.value);
+/** Tarjetas por página: cabe justo en 2, 3 o 4 columnas. */
+const PAGINA = 24;
 
 /** Número de un parámetro de la URL, o null si falta o no es un número ≥ 0. */
 function numeroDeUrl(v: string | null): number | null {
@@ -158,7 +161,7 @@ function numeroDeUrl(v: string | null): number | null {
             {{ loading() ? tr('common.loading')
               : localizando() ? tr('property.sort.locating')
               : loadError() ? tr('property.list.loadError')
-              : tr('property.results', { count: visibleProperties().length }) }}
+              : tr('property.results', { count: total() }) }}
           </p>
           <mat-form-field class="sort">
             <mat-select [value]="sort()" (selectionChange)="cambiarOrden($event)"
@@ -215,7 +218,7 @@ function numeroDeUrl(v: string | null): number | null {
             <button mat-button type="button" (click)="clearFilters()">{{ tr('property.filters.clear') }}</button>
             @if (compact()) {
               <button mat-flat-button type="button" class="fp__go" (click)="closeFilters()">
-                {{ loading() ? tr('common.loading') : tr('property.filters.showResults', { count: visibleProperties().length }) }}
+                {{ loading() ? tr('common.loading') : tr('property.filters.showResults', { count: total() }) }}
               </button>
             }
           </div>
@@ -234,13 +237,25 @@ function numeroDeUrl(v: string | null): number | null {
         } @else {
         @if (showList()) {
           <div class="scroll">
-            <app-property-list [layout]="listLayout()" [stretch]="!showMap()" [properties]="visibleProperties()"
+            <app-property-list [layout]="listLayout()" [stretch]="!showMap()" [properties]="properties()"
               [selectedId]="selectedId()" [loading]="loading()" (select)="onSelect($event)" />
+            <!-- Las tarjetas llegan de PAGINA en PAGINA. El botón, y no el
+                 desplazamiento, carga más: el teclado y el lector llegan al final
+                 de la lista, y el pie de página sigue siendo alcanzable. -->
+            @if (!loading() && hayMas()) {
+              <div class="more">
+                <p class="more__n tnum">{{ tr('property.list.shown', { shown: properties().length, total: total() }) }}</p>
+                <button mat-stroked-button type="button" (click)="verMas()"
+                  [disabled]="cargandoMas()" [disabledInteractive]="true">
+                  {{ cargandoMas() ? tr('common.loading') : tr('property.list.more') }}
+                </button>
+              </div>
+            }
           </div>
         }
         @if (showMap()) {
           <div class="mapbox">
-            <app-property-map [properties]="visibleProperties()" [center]="center()"
+            <app-property-map [properties]="pinesMapa()" [center]="center()"
               [selectedId]="selectedId()" (markerSelect)="onSelect($event)" />
 
             <!-- Solo mapa: el pin tocado se muestra en una tarjeta flotante. -->
@@ -357,6 +372,9 @@ function numeroDeUrl(v: string | null): number | null {
       .content--split .scroll { border-right: 1px solid var(--line); }
     }
 
+    .more { display: grid; justify-items: center; gap: var(--s2); padding: 0 var(--gutter) var(--s6); }
+    .more__n { font-size: var(--fs-micro); color: var(--ink3); }
+
     .preview {
       position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 3;
       display: grid; justify-items: end; gap: var(--s2);
@@ -398,7 +416,21 @@ export class QuebecCityComponent implements OnInit, OnDestroy {
    * Se leen de la instantánea al crear el componente, antes de la primera carga.
    */
   readonly filters = signal<PropertyFilters>(this.filtrosDeUrl());
+  /** Las tarjetas cargadas: las páginas pedidas hasta ahora, en orden. */
   readonly properties = signal<PropertyCard[]>([]);
+  /** Cuántas cumplen los filtros (no solo las cargadas). */
+  readonly total = signal(0);
+  readonly hayMas = computed(() => this.properties().length < this.total());
+  readonly cargandoMas = signal(false);
+  /**
+   * Pines del mapa: todas las que cumplen los filtros, sin fotos (consulta
+   * ligera), no solo la página cargada. Null mientras no hay, o si fallaron: el
+   * mapa enseña entonces las tarjetas cargadas.
+   */
+  readonly pines = signal<PropertyCard[] | null>(null);
+  readonly pinesMapa = computed(() => this.pines() ?? this.properties());
+  /** Vista solo mapa: la tarjeta completa de un pin que no está entre las cargadas. */
+  private readonly previa = signal<PropertyCard | null>(null);
   readonly loading = signal(false);
   /** La última búsqueda falló: se dice, en vez de enseñar "0 resultados". */
   readonly loadError = signal(false);
@@ -413,48 +445,27 @@ export class QuebecCityComponent implements OnInit, OnDestroy {
   private readonly filtrosTpl = viewChild<TemplateRef<unknown>>('filtrosTpl');
   private sheetRef?: MatBottomSheetRef;
 
-  /** Orden del listado (la consulta llega por 'created_at' desc = recientes). */
+  /**
+   * Orden del listado. Lo aplica la base (buscar_propiedades): con páginas, el
+   * navegador solo vería las cargadas.
+   */
   readonly sort = signal<SortMode>(this.ordenDeUrl());
-  readonly sortedProperties = computed(() => {
-    const rows = [...this.properties()]; // copia: Array.sort muta
-    switch (this.sort()) {
-      case 'recientes':
-        return rows; // ya vienen por fecha desc
-      case 'precio-asc':
-        return rows.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
-      case 'precio-desc':
-        return rows.sort((a, b) => (b.price ?? -Infinity) - (a.price ?? -Infinity));
-      case 'cerca':
-      case 'relevantes':
-      default: {
-        // Relevancia = cercanía al usuario (su zona/barrio). Sin geolocalización,
-        // se queda como "más recientes" (el orden en que ya vienen). «Près de
-        // moi» pide la ubicación; «relevantes» solo la usa si ya estaba permitida.
-        if (!this.userLocated()) return rows;
-        const c = this.center();
-        return rows.sort(
-          (a, b) =>
-            distanceKm(c.lat, c.lng, a.latitude, a.longitude) -
-            distanceKm(c.lat, c.lng, b.latitude, b.longitude),
-        );
-      }
-    }
-  });
 
   /**
-   * Filtro "solo escaneadas" aplicado en el cliente: las dimensiones y los
-   * medios llegan como tablas relacionadas y las filas ya están cargadas y
-   * acotadas por RLS. No es filtrado de autorización, que sigue en la base.
+   * La tarjeta del pin elegido: de las cargadas, la pedida aparte (solo mapa)
+   * o, mientras llega, la del pin, que no trae fotos.
    */
-  readonly visibleProperties = computed(() => {
-    const rows = this.sortedProperties();
-    if (!this.filters().onlyScanned) return rows;
-    return rows.filter(isScanned);
+  readonly selectedProperty = computed(() => {
+    const id = this.selectedId();
+    if (!id) return null;
+    const previa = this.previa();
+    return (
+      this.properties().find((p) => p.id === id) ??
+      (previa?.id === id ? previa : null) ??
+      this.pines()?.find((p) => p.id === id) ??
+      null
+    );
   });
-
-  readonly selectedProperty = computed(
-    () => this.visibleProperties().find((p) => p.id === this.selectedId()) ?? null,
-  );
 
   readonly showList = computed(() => this.mode() !== 'mapa');
   readonly showMap = computed(() => this.mode() !== 'tarjetas');
@@ -465,6 +476,14 @@ export class QuebecCityComponent implements OnInit, OnDestroy {
     const f = this.filters();
     return f.types.length + (f.priceMin != null ? 1 : 0) + (f.priceMax != null ? 1 : 0);
   });
+
+  /** Al pasar a una vista con mapa, sus pines (si los filtros cambiaron sin mapa). */
+  private readonly pinesAlMostrarMapa = effect(() => {
+    if (this.showMap()) void this.cargarPines();
+  });
+
+  private readonly host = inject(ElementRef<HTMLElement>);
+  private readonly injector = inject(Injector);
 
   private timer: ReturnType<typeof setTimeout> | undefined;
   private mqWide: MediaQueryList | undefined;
@@ -574,6 +593,7 @@ export class QuebecCityComponent implements OnInit, OnDestroy {
   // --- Cambios de filtro ---
   toggleScanned(): void {
     this.filters.update((f) => ({ ...f, onlyScanned: !f.onlyScanned }));
+    void this.load();
   }
   onText(text: string): void {
     this.filters.update((f) => ({ ...f, text }));
@@ -615,6 +635,16 @@ export class QuebecCityComponent implements OnInit, OnDestroy {
 
   onSelect(id: string): void {
     this.selectedId.set(id);
+    if (!this.showList() && !this.properties().some((p) => p.id === id)) void this.cargarPrevia(id);
+  }
+
+  private async cargarPrevia(id: string): Promise<void> {
+    try {
+      const p = await this.svc.tarjeta(id);
+      if (this.selectedId() === id) this.previa.set(p);
+    } catch {
+      // Sin ella queda la tarjeta del pin, sin fotos.
+    }
   }
 
   // --- Datos ---
@@ -631,26 +661,107 @@ export class QuebecCityComponent implements OnInit, OnDestroy {
   /**
    * Cada búsqueda lleva un número: si llega la respuesta de una anterior (más
    * lenta) después de la última, se descarta en vez de pisar los resultados.
+   * «Voir plus» también lo comprueba: una página de la búsqueda anterior no se
+   * añade a la nueva.
    */
   private peticion = 0;
 
+  /** Lo que se pide a la base: «relevantes» es la cercanía si ya se sabe dónde está el usuario. */
+  private consulta(): Pick<OpcionesBusqueda, 'orden' | 'cerca'> {
+    const s = this.sort();
+    if (s === 'recientes' || s === 'precio-asc' || s === 'precio-desc') return { orden: s };
+    return this.userLocated() ? { orden: 'cerca', cerca: this.center() } : { orden: 'recientes' };
+  }
+
+  /** Primera página de la búsqueda actual (filtros u orden nuevos). */
   private async load(): Promise<void> {
     const n = ++this.peticion;
     this.loading.set(true);
+    this.cargandoMas.set(false);
+    if (this.showMap()) void this.cargarPines();
     // El aviso de error sigue hasta que una búsqueda salga bien: así «Réessayer»
     // no desaparece bajo el foco mientras se reintenta.
     try {
-      const userId = this.auth.session()?.user?.id ?? null;
-      const rows = await this.svc.search(this.filters(), userId);
+      const r = await this.svc.buscar(this.filters(), { ...this.consulta(), cantidad: PAGINA });
       if (n !== this.peticion) return;
-      this.properties.set(rows);
+      this.properties.set(r.propiedades);
+      this.total.set(r.total);
       this.loadError.set(false);
     } catch {
       if (n !== this.peticion) return;
       this.properties.set([]);
+      this.total.set(0);
       this.loadError.set(true);
     } finally {
       if (n === this.peticion) this.loading.set(false);
+    }
+  }
+
+  /**
+   * Siguiente página, detrás de las cargadas. El foco pasa a la primera tarjeta
+   * nueva, para seguir leyendo desde ahí; el botón está desactivado sin perder
+   * el foco mientras tanto (disabledInteractive).
+   */
+  async verMas(): Promise<void> {
+    if (this.cargandoMas()) return;
+    const n = this.peticion;
+    this.cargandoMas.set(true);
+    try {
+      const r = await this.svc.buscar(this.filters(), {
+        ...this.consulta(),
+        desde: this.properties().length,
+        cantidad: PAGINA,
+      });
+      if (n !== this.peticion) return;
+      // Si entretanto se publicó un anuncio, la página se desplaza: sin duplicados.
+      const cargadas = new Set(this.properties().map((p) => p.id));
+      const nuevas = r.propiedades.filter((p) => !cargadas.has(p.id));
+      this.properties.update((rows) => [...rows, ...nuevas]);
+      this.total.set(r.total);
+      if (nuevas.length) this.enfocarTarjeta(nuevas[0].id);
+    } catch {
+      if (n !== this.peticion) return;
+      this.snack.open(this.i18n.translate('property.list.moreError'), this.i18n.translate('common.close'), {
+        panelClass: 'snack--error',
+        politeness: 'assertive',
+        duration: 8000,
+      });
+    } finally {
+      if (n === this.peticion) this.cargandoMas.set(false);
+    }
+  }
+
+  private enfocarTarjeta(id: string): void {
+    afterNextRender(
+      () => {
+        const tarjeta = (this.host.nativeElement as HTMLElement).querySelector(`[data-id="${id}"]`);
+        tarjeta?.querySelector<HTMLElement>('a[href]')?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /**
+   * Pines del mapa: una consulta aparte, sin fotos ni piezas, con todas las que
+   * cumplen los filtros. El orden no les afecta, así que solo se piden de nuevo
+   * cuando cambian los filtros.
+   */
+  private peticionPines = 0;
+  private pinesDe: string | null = null;
+
+  private async cargarPines(): Promise<void> {
+    const filtros = this.filters();
+    const clave = JSON.stringify(filtros);
+    if (clave === this.pinesDe) return;
+    this.pinesDe = clave;
+    const n = ++this.peticionPines;
+    try {
+      const r = await this.svc.buscar(filtros, { medios: false });
+      if (n === this.peticionPines) this.pines.set(r.propiedades);
+    } catch {
+      if (n !== this.peticionPines) return;
+      this.pines.set(null);
+      this.pinesDe = null;
     }
   }
 
@@ -665,7 +776,9 @@ export class QuebecCityComponent implements OnInit, OnDestroy {
       .then((p) => p.state)
       .catch(() => 'prompt' as const);
     if (estado === 'granted') {
-      await this.localizar().catch(() => undefined);
+      const ok = await this.localizar().then(() => true, () => false);
+      // «relevantes» y «cerca» pasan a ordenarse por distancia.
+      if (ok && (this.sort() === 'relevantes' || this.sort() === 'cerca')) void this.load();
     } else if (this.sort() === 'cerca') {
       this.sort.set('relevantes');
     }
@@ -676,6 +789,7 @@ export class QuebecCityComponent implements OnInit, OnDestroy {
     const orden = ev.value as SortMode;
     if (orden !== 'cerca' || this.userLocated()) {
       this.sort.set(orden);
+      void this.load();
       return;
     }
     const anterior = this.sort();
@@ -683,6 +797,7 @@ export class QuebecCityComponent implements OnInit, OnDestroy {
     try {
       await this.localizar();
       this.sort.set('cerca');
+      void this.load();
     } catch (e) {
       // El select ya enseña «Près de moi»: vuelve al orden que sigue vigente.
       ev.source.value = anterior;

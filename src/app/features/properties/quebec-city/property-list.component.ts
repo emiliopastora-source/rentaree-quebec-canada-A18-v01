@@ -74,6 +74,8 @@ export class PropertyListComponent {
   readonly skeleton = [0, 1, 2, 3];
 
   private readonly cards = viewChildren<ElementRef<HTMLElement>>('card');
+  /** Tarjetas que ya hicieron su entrada. */
+  private readonly animadas = new WeakSet<HTMLElement>();
 
   constructor() {
     // Al aplicar un filtro la lista se sustituye en silencio: el contador dice
@@ -81,9 +83,13 @@ export class PropertyListComponent {
     // escalonada breve lo hace legible. Solo las primeras: escalonar cincuenta
     // convertiría la señal en una espera. `aparecer` no hace nada si el sistema
     // pide movimiento reducido, y entonces `motion` ni se descarga.
+    // Con «Voir plus» solo entran las nuevas: las que ya estaban no se repiten.
     effect(() => {
-      const els = this.cards().map((r) => r.nativeElement);
-      if (els.length) void aparecer(els.slice(0, 10), { escalonado: 0.03 });
+      const nuevas = this.cards()
+        .map((r) => r.nativeElement)
+        .filter((el) => !this.animadas.has(el));
+      nuevas.forEach((el) => this.animadas.add(el));
+      if (nuevas.length) void aparecer(nuevas.slice(0, 10), { escalonado: 0.03 });
     });
 
     // Un pin tocado en el mapa trae su tarjeta a la vista en la lista de al lado.

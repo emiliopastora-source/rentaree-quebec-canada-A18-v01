@@ -30,8 +30,9 @@ configured, so the compiler is the main automated check; the production build al
 
 **Tests and CI (since 2026-12-22).**
 - The specs cover the pure helpers and the rules that are easy to break unnoticed: `rutaVolver()`, the guards, the
-  tour allowlist, `saveDimensions()`/`saveTours()`/`assignScanner()` (against a fake Supabase client), `layoutRooms()`, the date
-  adapter, the formatting, the scanner panel's two save buttons and the lazy Supabase client.
+  tour allowlist, `saveDimensions()`/`saveTours()`/`assignScanner()` and `PropertyService.buscar()`/`nearby()` (against a
+  fake Supabase client), `layoutRooms()`, the date adapter, the formatting, the scanner panel's two save buttons and the
+  lazy Supabase client.
 - Every push to `main` and every pull request runs
   [.github/workflows/ci.yml](.github/workflows/ci.yml): the translation check, `ng build` and `npm run test:ci`, on
   Node 24 (the version Vercel builds with).
@@ -121,7 +122,7 @@ for>`, and the contact and "Se connecter" links do the same. The auth screen the
 - [core/models/database.types.ts](src/app/core/models/database.types.ts) — hand-written interfaces mirroring the Supabase schema (`Profile`, `Property`, `PropertyMedia`, `PropertyDimension`, `ScanRequest`) and union string types (`UserRole`, `PropertyType`, `PropertyStatus`, etc.). Keep these in sync with the DB manually.
 - [core/util/](src/app/core/util/) — `format.ts` (`formatCAD()`, `formatNumber()`, `formatDate()`, `formatDateTime()`, `formatDateParts()`, `buildAddress()`), `geocoding.service.ts` (Nominatim), `recorridos.ts` (`urlRecorrido()`, the 3D tour allowlist) and `safe-url.pipe.ts` (the iframe gate that applies it), `motion.ts` (lazy `motion`, see below), `maplibre-css.ts` (on-demand MapLibre stylesheet, see below), `local-date-adapter.ts` (imported only by `material.routes.ts`, see the visual system), `errors.ts`,
   `fotos-perfil.service.ts` (profile photo in Storage, shared by `/perfil` and the admin dialog; see Storage),
-  `imagenes.ts` (re-encoding before upload, see Storage), `distancia.ts` (`distanceKm()`, haversine).
+  `imagenes.ts` (re-encoding before upload, see Storage).
 - **Supabase errors (`PostgrestError`, `StorageError`) are plain objects, not `Error` instances** — an `instanceof Error` check drops them silently. Services `throw error` as-is; components' `catch` blocks read the text with `errorMessage(e, fallback)` from [errors.ts](src/app/core/util/errors.ts) and put it in `errorText`.
 
 **Features:** `landing/`, `auth/`, `live-map/` (the Carte vivante at `/mapa`, see below), `properties/` (`quebec-city` list+map+split, `property-form`, `property-detail` with the Three.js floor model; `shared/property-media.ts` holds the photo/tour/measured-room helpers both lists use), `scanning/` (scanner panel), `admin/` (scanner assignment, `schedule-dialog`, user management: `user-dialog` + `usuarios.service.ts`),
@@ -273,7 +274,7 @@ A **deactivated** account is turned away with `auth.errors.deactivated`, whichev
   - Without that, a withdrawn listing reached the scanner's panel as a visit with `properties: null`, and broke
     it. `saveDimensions()` duplicated rooms too: its DELETE only reaches rows the user can see.
 - Because RLS is the authorization layer, the services intentionally issue **unscoped** queries
-  (`listRequests()` selects all of `scan_requests`; `search()` narrows `properties` only by what the user
+  (`listRequests()` selects all of `scan_requests`; `buscar()` narrows `properties` only by what the user
   chose — the "only mine" toggle, type, price, text — and otherwise by `status = 'disponible'`) and let the
   database narrow the rows. Don't "fix" that by adding client-side owner filtering; it would be redundant and would
   mask a missing policy.
@@ -486,8 +487,12 @@ liberty style's 3D buildings from zoom 14.
 - **Keyboard shortcuts** are bound on `<main>` only, so they never fire while focus is elsewhere (WCAG 2.1.4):
   - 1–9 pick a property; O = overview; Z/X zoom; Q/E rotate; T = tour; N = light; Esc closes;
   - each city gets a free first-letter key.
-- Data is `search(EMPTY_FILTERS)` + `listRequests()`, narrowed by RLS like everywhere else. Without a session,
+- Data is `disponibles()` + `listRequests()`, narrowed by RLS like everywhere else. Without a session,
   `listRequests()` is skipped.
+  - `disponibles()` is a plain PostgREST query, not `buscar_propiedades`, because the sheet shows the contact to a
+    signed-in user and the RPC never returns it.
+  - It loads every available listing at once, with its media. That is fine at today's size; with many listings the
+    map would need to ask for the visible area only, or cluster.
 - **Live updates (Supabase Realtime).** The page subscribes to Postgres Changes on `properties`,
   `property_media` and `scan_requests`.
   - **An event is a signal, never data.** It schedules one debounced reload (600 ms) through the normal API,
@@ -656,6 +661,9 @@ Storage buckets: `property-photos`, `property-videos`, `floor-plans`, `avatars`.
   `anon` fails with 42501, and `PropertyService` asks for `COLUMNAS_PUBLICAS` when there is no session (`*` when
   there is one).
   - That list and the grant must change together.
+  - `buscar_propiedades` (the listing's search, below) always returns those public columns, with a session too: it
+    names them one by one, because it runs with the caller's rights. A column the cards need goes into that function
+    as well.
   - **A new column of `properties` is not readable by `anon` until it is added to the grant.**
   - Realtime filters each event's columns with `has_column_privilege`, so `anon` never receives the contact there
     either.
@@ -682,8 +690,14 @@ Storage buckets: `property-photos`, `property-videos`, `floor-plans`, `avatars`.
   `recalcular_superficie` and `proteger_superficie_medida`) have EXECUTE revoked from `anon`/`authenticated`. PostgreSQL doesn't check
   EXECUTE when a trigger fires.
 - **A new function in `public`** gets EXECUTE for `anon` and `authenticated` by default. Revoke it unless the
-  app really calls it by RPC. The app calls three, `guardar_recorridos`, `guardar_medidas` and `asignar_escaner`,
-  which only `authenticated` may execute.
+  app really calls it by RPC. The app calls four:
+  - `guardar_recorridos`, `guardar_medidas` and `asignar_escaner`, which only `authenticated` may execute;
+  - `buscar_propiedades` (migration `buscar_propiedades`), which `anon` may execute too, because browsing is public.
+    It is `SECURITY INVOKER` and reads only what RLS lets the caller see. It returns `{ total, propiedades }`: the
+    number of listings that match, and the page asked for (`p_desde`, `p_cantidad`). It filters by text (an escaped
+    `ilike`), types, price, "only mine" and "only scanned", and sorts by `recientes`, `cerca` (haversine from
+    `p_lat`/`p_lng`), `precio-asc` or `precio-desc`, with the newest first on a tie. `p_medios: false` leaves out
+    the photos and rooms (the map's pins).
 - **`expediente_counters`** has no table grants for `anon`/`authenticated` and a deny-all policy. Only the
   `generate_expediente` trigger touches it, running as the table owner.
 - **`pg_trgm`** lives in `extensions`, which is on the database `search_path`. The `idx_properties_*_trgm`
@@ -806,7 +820,8 @@ screen became:
     - **cards** (default): a card grid, no map;
     - **cards + map** (split): side by side from 1024px; below that, the map on top (42%) and compact cards
       underneath;
-    - **map only**: a floating preview card for the tapped pin.
+    - **map only**: a floating preview card for the tapped pin. A pin whose card is not loaded yet fetches it
+      (`tarjeta()`), so the preview shows its photo and badges.
   - **The view lives in the URL** (`?vista=dividida|mapa`, bound through `withComponentInputBinding`).
     `setMode()` changes it with `replaceUrl`, so Back from a detail page restores the view without stepping
     through every toggle. A fresh visit always opens on cards.
@@ -818,8 +833,19 @@ screen became:
     - Unknown values are dropped, and `mias` applies only with a session.
   - **Each search is numbered** (`peticion`). A slower earlier response that arrives after the latest one is
     discarded, rather than overwriting the results.
+  - **The database filters, sorts and paginates** (`PropertyService.buscar()`, RPC `buscar_propiedades`, since
+    2026-12-23). Until then the browser fetched every listing and sorted it, and "only scanned" was applied there.
+    - The list loads 24 cards at a time (`PAGINA`, which fills 2, 3 or 4 columns). "Voir plus d'annonces" appends
+      the next page, under "N sur M annonces". There is no infinite scroll: the user decides when to load more.
+    - After "Voir plus", focus moves to the first new card's link, and only the new cards animate. The button uses
+      `disabledInteractive` while loading, so it keeps the focus.
+    - A failed "Voir plus" shows an error snackbar and keeps the cards already shown. A page that arrives after the
+      search changed is dropped.
+    - **The map shows every match, not just the loaded cards.** Its pins come from a separate light call
+      (`medios: false`), made only when a view with the map is shown, and again only when the filters change.
   - **The location is never asked for on opening.**
-    - It is used only if the browser already allows it (Permissions API); `relevantes` then sorts by distance.
+    - It is used only if the browser already allows it (Permissions API); `relevantes` then sorts by distance
+      (`cerca` in the database). Without it, `relevantes` is the newest first.
     - Otherwise the user picks "Près de moi" (`cerca`) in the sort select, and only then does the browser ask.
     - If they refuse, an error snackbar says so and the select goes back to the previous order.
     - An `orden=cerca` in the URL without that permission falls back to `relevantes`.
@@ -831,6 +857,8 @@ screen became:
   - **Loading.** The page shows as soon as the property arrives. The scan visit and the nearby properties then
     load in parallel, without holding it back. A `carga` counter drops the answers of a previous property,
     for when a nearby one is opened before they arrive.
+  - **Nearby properties** (`nearby()`) are the 60 closest available listings, sorted by the database, shown 6 at a
+    time. Without coordinates, the newest.
   - `mat-tab-group` viewer: photos, 3D tour, floor model, plan.
   - KPI strip and a measured-rooms `mat-table`; tapping a room focuses it in the model.
   - Sticky contact card on desktop, and a call bar on mobile.

@@ -11,10 +11,9 @@ import {
   PropertyType,
   UserRole,
 } from '../../core/models/database.types';
-import { PropertyFilters } from './property-filters';
+import { EMPTY_FILTERS, PropertyFilters } from './property-filters';
 import { PHOTO_BUCKET_MAX_BYTES } from '../../core/config/constants';
 import { reducirFoto } from '../../core/util/imagenes';
-import { distanceKm } from '../../core/util/distancia';
 
 type CamposContacto = 'contact_first_name' | 'contact_last_name' | 'contact_phone' | 'contact_email';
 
@@ -52,6 +51,30 @@ export interface PropertyCard extends PropertyPublica {
    * así que tiene que verse ya en el listado, no solo en la ficha.
    */
   property_dimensions?: { id: string }[];
+}
+
+/** Orden que entiende buscar_propiedades. */
+export type OrdenBusqueda = 'recientes' | 'cerca' | 'precio-asc' | 'precio-desc';
+
+export interface OpcionesBusqueda {
+  /** 'recientes' si se omite. 'cerca' sin `cerca` también da 'recientes'. */
+  orden?: OrdenBusqueda;
+  /** Punto desde el que se mide 'cerca'. */
+  cerca?: { lat: number; lng: number } | null;
+  /** Cuántas saltar (las ya cargadas). */
+  desde?: number;
+  /** Cuántas traer; null o sin poner, todas. */
+  cantidad?: number | null;
+  /** false: sin fotos ni piezas, para los pines del mapa. */
+  medios?: boolean;
+  /** Una propiedad que no debe salir (la de la ficha, en sus cercanas). */
+  excluir?: string;
+}
+
+/** Una página de resultados y cuántos hay en total con esos filtros. */
+export interface PaginaPropiedades {
+  total: number;
+  propiedades: PropertyCard[];
 }
 
 /** Propiedad completa para la ficha: con medios y dimensiones (y el contacto, con sesión). */
@@ -127,59 +150,79 @@ export class PropertyService {
     return this.auth.isAuthenticated() ? '*' : COLUMNAS_PUBLICAS;
   }
 
-  /** Busca propiedades aplicando los filtros. RLS ya limita lo visible. */
-  async search(filters: PropertyFilters, userId: string | null): Promise<PropertyCard[]> {
-    let q = this.sb
+  /**
+   * Busca en la base (RPC buscar_propiedades), que filtra, ordena y pagina.
+   * RLS ya limita lo visible: sin "solo mías", la función pide los disponibles.
+   * Las filas traen solo las columnas públicas, nunca el contacto: son para
+   * tarjetas y pines.
+   */
+  async buscar(filters: PropertyFilters, o: OpcionesBusqueda = {}): Promise<PaginaPropiedades> {
+    const { data, error } = await this.sb.rpc('buscar_propiedades', {
+      p_texto: filters.text.trim() || null,
+      p_tipos: filters.types.length ? filters.types : null,
+      p_precio_min: filters.priceMin,
+      p_precio_max: filters.priceMax,
+      p_solo_mias: filters.onlyMine,
+      p_solo_escaneadas: filters.onlyScanned,
+      p_orden: o.orden ?? 'recientes',
+      p_lat: o.cerca?.lat ?? null,
+      p_lng: o.cerca?.lng ?? null,
+      p_excluir: o.excluir ?? null,
+      p_desde: o.desde ?? 0,
+      p_cantidad: o.cantidad ?? null,
+      p_medios: o.medios ?? true,
+    });
+    if (error) throw error;
+    const r = data as Partial<PaginaPropiedades> | null;
+    return { total: r?.total ?? 0, propiedades: r?.propiedades ?? [] };
+  }
+
+  /**
+   * Todos los anuncios disponibles, con sus medios: la Carte vivante los pinta
+   * todos a la vez. Con sesión trae también el contacto, que enseña su ficha corta.
+   */
+  async disponibles(): Promise<PropertyCard[]> {
+    const { data, error } = await this.sb
       .from('properties')
       .select(`${this.columnas()}, property_media(storage_path, media_type, sort_order, embed_url), property_dimensions(id)`)
+      .eq('status', 'disponible')
       .order('created_at', { ascending: false });
-
-    if (filters.onlyMine && userId) {
-      q = q.eq('owner_id', userId);
-    } else {
-      q = q.eq('status', 'disponible');
-    }
-
-    if (filters.types.length) q = q.in('property_type', filters.types);
-    if (filters.priceMin != null) q = q.gte('price', filters.priceMin);
-    if (filters.priceMax != null) q = q.lte('price', filters.priceMax);
-
-    const t = filters.text?.trim().replace(/[,()]/g, '');
-    if (t) {
-      const like = `%${t}%`;
-      q = q.or(`city.ilike.${like},street.ilike.${like},neighbourhood.ilike.${like}`);
-    }
-
-    const { data, error } = await q;
     if (error) throw error;
     return (data ?? []) as unknown as PropertyCard[];
   }
 
   /**
-   * Propiedades disponibles cercanas a una dada, ordenadas por distancia y
-   * excluyendo la propia. Si la propiedad no tiene coordenadas, devuelve las
-   * disponibles más recientes. RLS ya limita lo visible (solo 'disponible').
+   * Una tarjeta suelta: en la vista solo mapa, el pin tocado puede no estar
+   * entre las tarjetas ya cargadas.
+   */
+  async tarjeta(id: string): Promise<PropertyCard | null> {
+    const { data, error } = await this.sb
+      .from('properties')
+      .select(`${this.columnas()}, property_media(storage_path, media_type, sort_order, embed_url), property_dimensions(id)`)
+      .eq('id', id)
+      .maybeSingle();
+    if (error) throw error;
+    return (data as unknown as PropertyCard | null) ?? null;
+  }
+
+  /**
+   * Propiedades disponibles cercanas a una dada, de la más cercana a la más
+   * lejana, sin la propia. Si la propiedad no tiene coordenadas, las más
+   * recientes. La base ordena (buscar_propiedades), así que son las más
+   * cercanas de verdad, no solo entre las últimas publicadas.
    */
   async nearby(
     property: Pick<Property, 'id' | 'latitude' | 'longitude'>,
     cap = 60,
   ): Promise<PropertyCard[]> {
-    const { data, error } = await this.sb
-      .from('properties')
-      .select(`${this.columnas()}, property_media(storage_path, media_type, sort_order, embed_url), property_dimensions(id)`)
-      .eq('status', 'disponible')
-      .neq('id', property.id)
-      .order('created_at', { ascending: false })
-      .limit(cap);
-    if (error) throw error;
-
-    const rows = (data ?? []) as unknown as PropertyCard[];
     const { latitude: lat, longitude: lng } = property;
-    if (lat == null || lng == null) return rows;
-    return rows
-      .map((r) => ({ r, d: distanceKm(lat, lng, r.latitude, r.longitude) }))
-      .sort((a, b) => a.d - b.d)
-      .map((x) => x.r);
+    const { propiedades } = await this.buscar(EMPTY_FILTERS, {
+      orden: 'cerca',
+      cerca: lat != null && lng != null ? { lat, lng } : null,
+      excluir: property.id,
+      cantidad: cap,
+    });
+    return propiedades;
   }
 
   /** URL pública de una foto almacenada en el bucket property-photos. */

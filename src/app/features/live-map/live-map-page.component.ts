@@ -20,7 +20,6 @@ import { propertyTypeKey } from '../../core/config/constants';
 import { buildAddress, formatCAD, formatNumber } from '../../core/util/format';
 import { errorMessage } from '../../core/util/errors';
 import { PropertyCard, PropertyDetail, PropertyService } from '../properties/property.service';
-import { EMPTY_FILTERS } from '../properties/property-filters';
 import { measuredRooms, tourEmbed } from '../properties/shared/property-media';
 import { ScanRequestFull, ScanService } from '../scanning/scan.service';
 import { LiveMapComponent, Punto, Relleno } from './live-map.component';
@@ -524,7 +523,7 @@ export class LiveMapPageComponent implements OnInit, OnDestroy {
     try {
       const uid = this.auth.session()?.user?.id ?? null;
       const [props, reqs] = await Promise.all([
-        this.svc.search(EMPTY_FILTERS, uid),
+        this.svc.disponibles(),
         // "Aujourd'hui" es secundario: si falla, el mapa sigue. Sin sesión no
         // hay visitas que ver (RLS no da ninguna a anon): ni se piden.
         uid ? this.scans.listRequests().catch(() => [] as ScanRequestFull[]) : ([] as ScanRequestFull[]),

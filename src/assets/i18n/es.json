@@ -330,7 +330,10 @@
       "emptyTitle": "Sin resultados",
       "emptySub": "Ajusta los filtros o amplía la zona de búsqueda.",
       "heading": "Propiedades en alquiler",
-      "loadError": "No se pudieron cargar las propiedades."
+      "loadError": "No se pudieron cargar las propiedades.",
+      "more": "Ver más anuncios",
+      "shown": "{{shown}} de {{total}} anuncios",
+      "moreError": "No se pudieron cargar más anuncios. Comprueba tu conexión."
     },
     "card": {
       "bedroomsShort": "hab.",

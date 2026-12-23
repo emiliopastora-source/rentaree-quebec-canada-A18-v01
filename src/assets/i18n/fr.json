@@ -330,7 +330,10 @@
       "emptyTitle": "Aucun résultat",
       "emptySub": "Ajustez les filtres ou élargissez la zone de recherche.",
       "heading": "Propriétés à louer",
-      "loadError": "Impossible de charger les propriétés."
+      "loadError": "Impossible de charger les propriétés.",
+      "more": "Voir plus d'annonces",
+      "shown": "{{shown}} sur {{total}} annonces",
+      "moreError": "Impossible de charger plus d'annonces. Vérifiez votre connexion."
     },
     "card": {
       "bedroomsShort": "ch.",

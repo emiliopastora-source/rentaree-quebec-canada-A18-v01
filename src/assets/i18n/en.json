@@ -330,7 +330,10 @@
       "emptyTitle": "No results",
       "emptySub": "Adjust the filters or widen the search area.",
       "heading": "Properties for rent",
-      "loadError": "The properties could not be loaded."
+      "loadError": "The properties could not be loaded.",
+      "more": "Show more listings",
+      "shown": "{{shown}} of {{total}} listings",
+      "moreError": "More listings could not be loaded. Check your connection."
     },
     "card": {
       "bedroomsShort": "bd",
