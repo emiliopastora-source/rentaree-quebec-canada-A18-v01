@@ -13,7 +13,7 @@ import { PropertyService, PropertyCard, PropertyDetail, canEditProperty } from '
 import { ScanService, ScanVisit } from '../../scanning/scan.service';
 import { scanStatusChip, scanStatusKey } from '../../scanning/scan-status';
 import { AppHeaderComponent } from '../../../core/layout/app-header.component';
-import { PropertyMapComponent } from '../quebec-city/property-map.component';
+import { PropertyMapComponent } from '../listado/property-map.component';
 import { PropertyCardComponent } from '../shared/property-card.component';
 import { tourEmbed } from '../shared/property-media';
 import { FloorModelComponent } from './floor-model.component';
@@ -51,19 +51,19 @@ type View = 'fotos' | 'tour' | 'maqueta' | 'plano';
         <p>{{ tr('common.checkConnection') }}</p>
         <div class="state__acts">
           <button mat-flat-button type="button" (click)="reintentar()">{{ tr('common.retry') }}</button>
-          <a mat-stroked-button routerLink="/quebec-city">{{ tr('property.detail.notFoundBack') }}</a>
+          <a mat-stroked-button routerLink="/propiedades">{{ tr('property.detail.notFoundBack') }}</a>
         </div>
       </main>
     } @else if (!property()) {
       <main id="main" class="wrap state">
         <h1>{{ tr('property.detail.notFoundTitle') }}</h1>
-        <a routerLink="/quebec-city">{{ tr('property.detail.notFoundBack') }}</a>
+        <a routerLink="/propiedades">{{ tr('property.detail.notFoundBack') }}</a>
       </main>
     } @else {
       @let p = property()!;
 
       <main id="main" class="wrap page">
-        <a class="back" routerLink="/quebec-city">{{ tr('nav.backToProperties') }}</a>
+        <a class="back" routerLink="/propiedades">{{ tr('nav.backToProperties') }}</a>
 
         <header class="head">
           <div>

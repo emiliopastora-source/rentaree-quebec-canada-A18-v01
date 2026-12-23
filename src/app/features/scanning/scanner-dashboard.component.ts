@@ -12,7 +12,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { ScanService, ScanRequestFull, DimensionInput } from './scan.service';
 import { PropertyService } from '../properties/property.service';
 import { PhotoPickerComponent } from '../properties/shared/photo-picker.component';
-import { PropertyMapComponent } from '../properties/quebec-city/property-map.component';
+import { PropertyMapComponent } from '../properties/listado/property-map.component';
 import { AppHeaderComponent } from '../../core/layout/app-header.component';
 import { SafeTourUrlPipe } from '../../core/util/safe-url.pipe';
 import { urlRecorrido } from '../../core/util/recorridos';

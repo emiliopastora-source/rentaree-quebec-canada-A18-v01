@@ -3,7 +3,7 @@ import { rutaVolver } from './auth.service';
 /** ?volver= solo lleva a rutas internas: nunca fuera del sitio, nunca a /auth. */
 describe('rutaVolver', () => {
   it('acepta rutas internas, con su query y su hash', () => {
-    for (const ruta of ['/mapa', '/propiedad/abc', '/quebec-city?q=laval&tipo=condo', '/perfil#foto', '/authors']) {
+    for (const ruta of ['/mapa', '/propiedad/abc', '/propiedades?q=laval&tipo=condo', '/perfil#foto', '/authors']) {
       expect(rutaVolver(ruta)).withContext(ruta).toBe(ruta);
     }
   });

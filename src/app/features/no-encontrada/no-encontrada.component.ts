@@ -21,7 +21,7 @@ import { AppHeaderComponent } from '../../core/layout/app-header.component';
         <h1>{{ t('notFound.title') }}</h1>
         <p>{{ t('notFound.lead') }}</p>
         <div class="nf__acts">
-          <a mat-flat-button routerLink="/quebec-city">{{ t('notFound.properties') }}</a>
+          <a mat-flat-button routerLink="/propiedades">{{ t('notFound.properties') }}</a>
           <a mat-stroked-button routerLink="/mapa">{{ t('nav.liveMap') }}</a>
         </div>
       </main>

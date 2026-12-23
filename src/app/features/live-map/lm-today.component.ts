@@ -96,7 +96,7 @@ const DURACION_VISITA = 90;
             </a>
           }
           @default {
-            <a class="pend" routerLink="/quebec-city/nueva">
+            <a class="pend" routerLink="/propiedades/nueva">
               <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
               <span>{{ t('nav.newProperty') }}</span>
               <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>

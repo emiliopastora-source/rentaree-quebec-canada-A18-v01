@@ -58,7 +58,7 @@ function numeroDeUrl(v: string | null): number | null {
 }
 
 @Component({
-  selector: 'app-quebec-city',
+  selector: 'app-listado',
   imports: [
     RouterLink,
     NgTemplateOutlet,
@@ -386,7 +386,7 @@ function numeroDeUrl(v: string | null): number | null {
     @keyframes pv-in { from { opacity: 0; transform: translateY(12px); } }
   `],
 })
-export class QuebecCityComponent implements OnInit, OnDestroy {
+export class ListadoComponent implements OnInit, OnDestroy {
   readonly auth = inject(AuthService);
   private readonly svc = inject(PropertyService);
   private readonly sheet = inject(MatBottomSheet);

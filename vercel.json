@@ -1,5 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    { "source": "/quebec-city", "destination": "/propiedades", "permanent": true },
+    { "source": "/quebec-city/nueva", "destination": "/propiedades/nueva", "permanent": true }
+  ],
   "headers": [
     {
       "source": "/(.*)",

@@ -77,18 +77,26 @@ There is no app shell: the top bar is [app-header.component.ts](src/app/core/lay
 - On a visitor with no session it shows the two public modes and a "Se connecter" link (`/auth?volver=<current url>`)
   instead of the account menu and "Publier"; the brand then leads to the landing instead of `/mapa`. On `/auth` that
   link keeps the `volver` it already had, and from the landing it carries none.
-- Its links carry `ariaCurrentWhenActive="page"`.
+- Its links carry `ariaCurrentWhenActive="page"`. The listing's link is active on `/propiedades` with any query
+  (`soloRuta`), because the listing writes its search and view there, and not on `/propiedades/nueva`. Until
+  2026-12-23 it used `exact: true`, which compares the query too, so it went inactive as soon as a filter was set.
 [avatar.component.ts](src/app/core/layout/avatar.component.ts) (`app-avatar`) draws a user's photo; the header,
 `/perfil` and the admin's `user-dialog` all use it. The order is: their own photo (`avatar_path`), then their
 Google photo (`provider_avatar_url`), then their initials. Its `src` input overrides all three with a preview
 that is not saved yet (the admin dialog's chosen photo). It is decorative
 (`aria-hidden`), so whoever places it shows the name next to it in text.
 
-**Routing** ([app.routes.ts](src/app/app.routes.ts)) is fully lazy — every route uses `loadComponent`. The landing sits there alone; auth and every app screen hang off [material.routes.ts](src/app/material.routes.ts), lazily loaded with the Material providers (see the visual system). **Public routes** (`/mapa`, `/quebec-city`, `/propiedad/:id`) attach `publicGuard`; protected routes (publishing, editing,
+**Routing** ([app.routes.ts](src/app/app.routes.ts)) is fully lazy — every route uses `loadComponent`. The landing sits there alone; auth and every app screen hang off [material.routes.ts](src/app/material.routes.ts), lazily loaded with the Material providers (see the visual system). **Public routes** (`/mapa`, `/propiedades`, `/propiedad/:id`) attach `publicGuard`; protected routes (publishing, editing,
 `/perfil`…) attach `authGuard`; role-restricted routes (`/escaner`, `/admin`) attach `roleGuard([...])`. **`/mapa` (the Carte vivante) is the post-login landing:** sign-in, profile completion, the
 OAuth `redirectTo` and `roleGuard`'s fallback all go there, so Supabase Auth's redirect allowlist must include `/mapa`.
-- **Publishing and editing** (`/quebec-city/nueva`, `/propiedad/:id/editar`) also attach `perfilCompletoGuard`
+- **Publishing and editing** (`/propiedades/nueva`, `/propiedad/:id/editar`) also attach `perfilCompletoGuard`
   and `cambiosSinGuardarGuard` (see the auth flow and the form below).
+- **The listing was at `/quebec-city` until 2026-12-23,** although it covers all of Quebec. The old paths
+  (`/quebec-city`, `/quebec-city/nueva`) still lead to the new ones, with their query, so saved and shared searches
+  keep working:
+  - in production through a permanent 308 redirect in [vercel.json](vercel.json), which search engines follow;
+  - in the app, and so under `ng serve`, through a relative `redirectTo` in `material.routes.ts`, which keeps the
+    query.
 - **Any other URL** shows a 404 page ([no-encontrada.component.ts](src/app/features/no-encontrada/no-encontrada.component.ts)).
   It is the `**` route, last in `material.routes.ts`. Vercel answers every path with `index.html` and a 200, so the
   page sets `<meta name="robots" content="noindex">` while it is shown.
@@ -125,11 +133,11 @@ for>`, and the contact and "Se connecter" links do the same. The auth screen the
   `imagenes.ts` (re-encoding before upload, see Storage).
 - **Supabase errors (`PostgrestError`, `StorageError`) are plain objects, not `Error` instances** — an `instanceof Error` check drops them silently. Services `throw error` as-is; components' `catch` blocks read the text with `errorMessage(e, fallback)` from [errors.ts](src/app/core/util/errors.ts) and put it in `errorText`.
 
-**Features:** `landing/`, `auth/`, `live-map/` (the Carte vivante at `/mapa`, see below), `properties/` (`quebec-city` list+map+split, `property-form`, `property-detail` with the Three.js floor model; `shared/property-media.ts` holds the photo/tour/measured-room helpers both lists use), `scanning/` (scanner panel), `admin/` (scanner assignment, `schedule-dialog`, user management: `user-dialog` + `usuarios.service.ts`),
+**Features:** `landing/`, `auth/`, `live-map/` (the Carte vivante at `/mapa`, see below), `properties/` (`listado` list+map+split, `property-form`, `property-detail` with the Three.js floor model; `shared/property-media.ts` holds the photo/tour/measured-room helpers both lists use), `scanning/` (scanner panel), `admin/` (scanner assignment, `schedule-dialog`, user management: `user-dialog` + `usuarios.service.ts`),
 `profile/` (`/perfil`, each user's own profile: `profile.component.ts` + `perfil.service.ts`, see below).
 
 **Map and geocoding are deliberately key-free**, and each choice carries a constraint:
-- Two maps use **maplibre-gl**: the listing's [property-map.component.ts](src/app/features/properties/quebec-city/property-map.component.ts) and the Carte vivante's [live-map.component.ts](src/app/features/live-map/live-map.component.ts).
+- Two maps use **maplibre-gl**: the listing's [property-map.component.ts](src/app/features/properties/listado/property-map.component.ts) and the Carte vivante's [live-map.component.ts](src/app/features/live-map/live-map.component.ts).
   Both use the free OpenFreeMap `liberty` style.
   - Pins are `<button>`s with an `aria-label` (price · address). Their visuals sit on inner children,
     because MapLibre positions the marker element itself with `transform`; scaling it would break that.
@@ -813,7 +821,7 @@ screen became:
   - Since 2026-12-21 its top menu is the app's shared top bar (see Architecture). Its own menu, with the section
     anchors, is gone.
 - **Auth:** Material forms with per-field errors.
-- **Listing (`quebec-city`):**
+- **Listing (`/propiedades`, `features/properties/listado/`):**
   - A dense toolbar: search, filter chips, sort, and a three-way view toggle.
   - Filters open in a bottom sheet on mobile.
   - **Three views:**

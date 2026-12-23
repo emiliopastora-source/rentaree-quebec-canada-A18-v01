@@ -7,7 +7,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { AppHeaderComponent } from '../../core/layout/app-header.component';
 import { Property, ScanStatus } from '../../core/models/database.types';
 import { PropertyService } from '../properties/property.service';
-import { PropertyMapComponent } from '../properties/quebec-city/property-map.component';
+import { PropertyMapComponent } from '../properties/listado/property-map.component';
 import { PhotoPickerComponent } from '../properties/shared/photo-picker.component';
 import { ScanRequestFull, ScanService } from './scan.service';
 import { ScannerDashboardComponent } from './scanner-dashboard.component';

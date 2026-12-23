@@ -49,8 +49,8 @@ describe('guards', () => {
 
     it('sin sesión lleva a /auth con la ruta pedida en ?volver=', async () => {
       preparar(authFalso({ sesion: false }));
-      expect(await resultado(() => authGuard(ruta, estadoEn('/quebec-city/nueva')))).toBe(
-        '/auth?volver=%2Fquebec-city%2Fnueva',
+      expect(await resultado(() => authGuard(ruta, estadoEn('/propiedades/nueva')))).toBe(
+        '/auth?volver=%2Fpropiedades%2Fnueva',
       );
     });
   });
@@ -77,7 +77,7 @@ describe('guards', () => {
   describe('perfilCompletoGuard', () => {
     it('deja pasar con teléfono', async () => {
       preparar(authFalso({ sesion: true }));
-      expect(await resultado(() => perfilCompletoGuard(ruta, estadoEn('/quebec-city/nueva')))).toBe(true);
+      expect(await resultado(() => perfilCompletoGuard(ruta, estadoEn('/propiedades/nueva')))).toBe(true);
     });
 
     it('sin teléfono lleva a completar el perfil, explicando que es para publicar', async () => {

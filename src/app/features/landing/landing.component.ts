@@ -49,7 +49,7 @@ const SALAS = [
             </h1>
             <p class="lead in" style="--i:2">{{ t('landing.hero.lead') }}</p>
             <div class="cta in" style="--i:3">
-              <a routerLink="/quebec-city" class="btn btn--pri btn--lg">
+              <a routerLink="/propiedades" class="btn btn--pri btn--lg">
                 {{ t('landing.hero.ctaExplore') }}
                 <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
               </a>
@@ -170,7 +170,7 @@ const SALAS = [
               <span class="eyebrow">{{ t('landing.scan.eyebrow') }}</span>
               <h2>{{ t('landing.scan.title1') }} <em>{{ t('landing.scan.title2') }}</em></h2>
               <p class="lead">{{ t('landing.scan.lead') }}</p>
-              <a routerLink="/quebec-city/nueva" class="btn btn--bronze btn--lg">{{ t('landing.scan.cta') }}</a>
+              <a routerLink="/propiedades/nueva" class="btn btn--bronze btn--lg">{{ t('landing.scan.cta') }}</a>
             </div>
 
             <figure class="plan" #rv data-reveal style="--d:80ms" aria-hidden="true">
@@ -230,7 +230,7 @@ const SALAS = [
           <span class="eyebrow">{{ t('landing.hero.eyebrow') }}</span>
           <h2>{{ t('landing.cta.title') }}</h2>
           <p class="lead">{{ t('landing.motto') }}</p>
-          <a routerLink="/quebec-city" class="btn btn--pri btn--lg">{{ t('landing.cta.button') }}</a>
+          <a routerLink="/propiedades" class="btn btn--pri btn--lg">{{ t('landing.cta.button') }}</a>
         </div>
         <div class="foot__meta">
           <app-brand link="/" />

@@ -75,16 +75,22 @@ export const MATERIAL_ROUTES: Routes = [
           import('./features/live-map/live-map-page.component').then((m) => m.LiveMapPageComponent),
       },
       {
-        path: 'quebec-city',
+        path: 'propiedades',
         title: 'property.list.heading',
         canActivate: [publicGuard],
         loadComponent: () =>
-          import('./features/properties/quebec-city/quebec-city.component').then(
-            (m) => m.QuebecCityComponent,
+          import('./features/properties/listado/listado.component').then(
+            (m) => m.ListadoComponent,
           ),
       },
+      // El listado vivió en /quebec-city hasta 2026-12-23, aunque cubre todo
+      // Quebec: los enlaces guardados siguen llevando a él, con su búsqueda (una
+      // redirección relativa conserva la query). En producción ya redirige
+      // Vercel (vercel.json); esto cubre ng serve.
+      { path: 'quebec-city', redirectTo: 'propiedades', pathMatch: 'full' },
+      { path: 'quebec-city/nueva', redirectTo: 'propiedades/nueva', pathMatch: 'full' },
       {
-        path: 'quebec-city/nueva',
+        path: 'propiedades/nueva',
         title: 'property.form.title',
         canActivate: [authGuard, perfilCompletoGuard],
         canDeactivate: [cambiosSinGuardarGuard],

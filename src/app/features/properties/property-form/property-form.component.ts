@@ -57,7 +57,7 @@ import { MatSelectModule } from '@angular/material/select';
           </p>
           <div class="msg msg--error" role="alert">@if (photoError()) { {{ t('property.form.photoError') }} }</div>
           <div class="row">
-            <a mat-flat-button routerLink="/quebec-city">{{ t('property.form.success.seeAll') }}</a>
+            <a mat-flat-button routerLink="/propiedades">{{ t('property.form.success.seeAll') }}</a>
             <button mat-stroked-button type="button" (click)="reset()">{{ t('property.form.success.another') }}</button>
           </div>
         </section>
@@ -255,7 +255,7 @@ import { MatSelectModule } from '@angular/material/select';
             @if (isEdit()) {
               <a mat-button [routerLink]="['/propiedad', id()]">{{ t('common.cancel') }}</a>
             } @else {
-              <a mat-button routerLink="/quebec-city">{{ t('common.cancel') }}</a>
+              <a mat-button routerLink="/propiedades">{{ t('common.cancel') }}</a>
             }
           </div>
         </form>
@@ -331,7 +331,7 @@ export class PropertyFormComponent implements OnInit, ConCambiosSinGuardar {
 
   /**
    * Id de la ruta /propiedad/:id/editar (withComponentInputBinding).
-   * Vacío en /quebec-city/nueva: es lo que distingue alta de edición.
+   * Vacío en /propiedades/nueva: es lo que distingue alta de edición.
    */
   readonly id = input<string | undefined>(undefined);
   readonly isEdit = computed(() => !!this.id());

@@ -5,7 +5,7 @@ Disallow: /completar-perfil
 Disallow: /perfil
 Disallow: /escaner
 Disallow: /admin
-Disallow: /quebec-city/nueva
+Disallow: /propiedades/nueva
 Disallow: /propiedad/*/editar
 
 Sitemap: https://rentaree.ca/sitemap.xml

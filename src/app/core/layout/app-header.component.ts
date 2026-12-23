@@ -1,5 +1,5 @@
 import { Component, ElementRef, computed, inject, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { IsActiveMatchOptions, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { AuthService } from '../auth/auth.service';
 import { LanguageSwitcherComponent } from '../i18n/language-switcher.component';
@@ -45,7 +45,7 @@ import { BrandComponent } from './brand.component';
             <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>
             {{ t('nav.liveMap') }}
           </a>
-          <a routerLink="/quebec-city" routerLinkActive="on" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{ exact: true }">
+          <a routerLink="/propiedades" routerLinkActive="on" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="soloRuta">
             <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>
             {{ t('nav.properties') }}
           </a>
@@ -68,7 +68,7 @@ import { BrandComponent } from './brand.component';
         <app-language-switcher class="langs" />
 
         @if (auth.isAuthenticated()) {
-          <a routerLink="/quebec-city/nueva" class="btn btn--pri new">
+          <a routerLink="/propiedades/nueva" class="btn btn--pri new">
             <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
             {{ t('nav.newProperty') }}
           </a>
@@ -93,7 +93,7 @@ import { BrandComponent } from './brand.component';
               </div>
               <a class="menu__i" routerLink="/perfil" routerLinkActive="on" ariaCurrentWhenActive="page"
                 (click)="cerrarMenu()">{{ t('nav.profile') }}</a>
-              <a class="menu__i" routerLink="/quebec-city/nueva" routerLinkActive="on" ariaCurrentWhenActive="page"
+              <a class="menu__i" routerLink="/propiedades/nueva" routerLinkActive="on" ariaCurrentWhenActive="page"
                 (click)="cerrarMenu()">{{ t('nav.newProperty') }}</a>
               <button type="button" class="menu__i" (click)="salir()">{{ t('nav.signOut') }}</button>
             </div>
@@ -111,7 +111,7 @@ import { BrandComponent } from './brand.component';
           <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>
           <span>{{ t('nav.liveMap') }}</span>
         </a>
-        <a routerLink="/quebec-city" routerLinkActive="on" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{ exact: true }">
+        <a routerLink="/propiedades" routerLinkActive="on" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="soloRuta">
           <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>
           <span>{{ t('nav.properties') }}</span>
         </a>
@@ -128,7 +128,7 @@ import { BrandComponent } from './brand.component';
           </a>
         }
         @if (auth.isAuthenticated()) {
-          <a routerLink="/quebec-city/nueva" routerLinkActive="on" ariaCurrentWhenActive="page">
+          <a routerLink="/propiedades/nueva" routerLinkActive="on" ariaCurrentWhenActive="page">
             <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
             <span>{{ t('nav.publish') }}</span>
           </a>
@@ -242,6 +242,19 @@ import { BrandComponent } from './brand.component';
 export class AppHeaderComponent {
   readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+
+  /**
+   * El listado: activo solo en su ruta exacta (no en /propiedades/nueva, que
+   * tiene su propio enlace), pero con cualquier búsqueda, porque el listado
+   * escribe sus filtros y su vista en la query. Con exact: true la comparaba
+   * también, y el enlace dejaba de marcarse al filtrar.
+   */
+  readonly soloRuta: IsActiveMatchOptions = {
+    paths: 'exact',
+    queryParams: 'ignored',
+    matrixParams: 'ignored',
+    fragment: 'ignored',
+  };
 
   private readonly cuenta = viewChild<ElementRef<HTMLElement>>('cuenta');
   private readonly disparador = viewChild<ElementRef<HTMLButtonElement>>('disparador');
