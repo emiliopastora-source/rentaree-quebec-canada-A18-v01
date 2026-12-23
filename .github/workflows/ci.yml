@@ -1,5 +1,6 @@
 # Comprobaciones de cada push a main y de cada pull request: traducciones,
-# build de producción (que también falla si se pasan los presupuestos) y tests.
+# build de producción (que también falla si se pasan los presupuestos), tests y
+# las pruebas de la Edge Function.
 # No despliega: el despliegue lo hace Vercel.
 name: CI
 
@@ -34,3 +35,5 @@ jobs:
         run: npx ng build
       - name: Tests unitarios
         run: npm run test:ci
+      - name: Tests de la Edge Function admin-usuarios
+        run: npm run test:funciones

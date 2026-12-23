@@ -11,6 +11,14 @@
 // el ban impide iniciar sesión y renovar el token; profiles.active hace que RLS
 // (políticas restrictivas) le niegue todo dato aunque su token siga vivo.
 //
+// Cada acción hecha queda en public.auditoria_admin (quién, qué, sobre quién).
+// Sus escrituras con service_role no llevan auth.uid(), así que el trigger de
+// auditoría de la base no las ve: las registra esta función.
+//
+// CORS: solo responde a los orígenes de la app. No es la seguridad (lo es el
+// JWT de un administrador), pero ninguna otra web puede llamarla desde un
+// navegador.
+//
 // Fuente de verdad de este archivo: el repositorio. Se despliega con la
 // herramienta deploy_edge_function de Supabase (verify_jwt = true).
 
@@ -23,18 +31,27 @@ const IDIOMAS: readonly string[] = ['fr', 'en', 'es'];
 const BAN = '876000h';
 const MIN_PASSWORD = 8;
 
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
+/** Producción, su alias de Vercel y ng serve (cualquier puerto local). */
+const ORIGENES = new Set(['https://rentaree.ca', 'https://www.rentaree.ca', 'https://rentaree.vercel.app']);
+const LOCAL = /^http:\/\/localhost:\d+$/;
+
+function cors(req: Request): Record<string, string> {
+  const origen = req.headers.get('Origin') ?? '';
+  const permitido = ORIGENES.has(origen) || LOCAL.test(origen);
+  return {
+    ...(permitido ? { 'Access-Control-Allow-Origin': origen } : {}),
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    Vary: 'Origin',
+  };
+}
 
 type Cuerpo = Record<string, unknown>;
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { ...CORS, 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
   });
 
 /** Error con un código estable que la app traduce; message solo como apoyo. */
@@ -76,8 +93,35 @@ function leerId(v: unknown): string | null {
   return id && UUID.test(id) ? id : null;
 }
 
+type Accion =
+  | 'crear_usuario'
+  | 'actualizar_usuario'
+  | 'desactivar_usuario'
+  | 'activar_usuario';
+
+/**
+ * Deja constancia de una acción ya hecha. Si el registro fallara, la acción no
+ * se deshace: queda el error en los logs de la función.
+ */
+async function registrar(
+  admin: SupabaseClient,
+  actor: string,
+  accion: Accion,
+  objetivo: string,
+  detalle: Record<string, unknown> = {},
+): Promise<void> {
+  const { error } = await admin.from('auditoria_admin').insert({ actor, accion, objetivo, detalle });
+  if (error) console.error('auditoria_admin', accion, objetivo, error.message);
+}
+
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  const respuesta = await atender(req);
+  for (const [k, v] of Object.entries(cors(req))) respuesta.headers.set(k, v);
+  return respuesta;
+});
+
+async function atender(req: Request): Promise<Response> {
+  if (req.method === 'OPTIONS') return new Response('ok');
   if (req.method !== 'POST') return fallo('metodo_no_permitido', 405);
 
   const admin = createClient(
@@ -105,19 +149,19 @@ Deno.serve(async (req) => {
 
   switch (b['accion']) {
     case 'crear':
-      return crear(admin, b);
+      return crear(admin, b, yo);
     case 'actualizar':
       return actualizar(admin, b, yo);
     case 'desactivar':
       return desactivar(admin, b, yo);
     case 'activar':
-      return activar(admin, b);
+      return activar(admin, b, yo);
     default:
       return fallo('accion_desconocida', 400);
   }
-});
+}
 
-async function crear(admin: SupabaseClient, b: Cuerpo): Promise<Response> {
+async function crear(admin: SupabaseClient, b: Cuerpo, yo: string): Promise<Response> {
   const d = leerDatos(b);
   const email = leerEmail(b['email']);
   const password = typeof b['password'] === 'string' ? b['password'] : '';
@@ -139,6 +183,7 @@ async function crear(admin: SupabaseClient, b: Cuerpo): Promise<Response> {
     await admin.auth.admin.deleteUser(data.user.id);
     return fallo('crear_fallo', 500, e2.message);
   }
+  await registrar(admin, yo, 'crear_usuario', data.user.id, { role: d.role });
   return json({ ok: true, id: data.user.id }, 201);
 }
 
@@ -147,7 +192,11 @@ async function actualizar(admin: SupabaseClient, b: Cuerpo, yo: string): Promise
   const d = leerDatos(b);
   if (!id || !d) return fallo('datos_invalidos', 400);
 
-  const { data: actual } = await admin.from('profiles').select('email, role').eq('id', id).single();
+  const { data: actual } = await admin
+    .from('profiles')
+    .select('email, role, first_name, last_name, phone, language')
+    .eq('id', id)
+    .single();
   if (!actual) return fallo('no_encontrado', 404);
   // Un administrador que se degradara se quedaría fuera de la administración.
   if (id === yo && d.role !== actual.role) return fallo('propio_rol', 400);
@@ -166,9 +215,25 @@ async function actualizar(admin: SupabaseClient, b: Cuerpo, yo: string): Promise
     const { error } = await admin.auth.admin.updateUserById(id, cambios);
     if (error) return fallo(error.code ?? 'actualizar_fallo', error.status ?? 500, error.message);
   }
+  // Qué cambió en Auth: solo el nombre del campo, nunca su valor.
+  const campos: Record<string, unknown> = {};
+  if (cambios.email) campos['email'] = true;
+  if (cambios.password) campos['password'] = true;
 
   const { error } = await admin.from('profiles').update({ ...d, email }).eq('id', id);
-  if (error) return fallo('actualizar_fallo', 500, error.message);
+  if (error) {
+    // Auth ya cambió: eso queda registrado aunque el perfil no.
+    if (Object.keys(campos).length) await registrar(admin, yo, 'actualizar_usuario', id, { campos, perfil: false });
+    return fallo('actualizar_fallo', 500, error.message);
+  }
+
+  // Y en el perfil: el rol con su valor anterior y el nuevo; los datos
+  // personales, solo su nombre (como el trigger de la base).
+  if (d.role !== actual.role) campos['role'] = { de: actual.role, a: d.role };
+  for (const k of ['first_name', 'last_name', 'phone', 'language'] as const) {
+    if ((d[k] ?? '') !== (actual[k] ?? '')) campos[k] = true;
+  }
+  if (Object.keys(campos).length) await registrar(admin, yo, 'actualizar_usuario', id, { campos });
   return json({ ok: true });
 }
 
@@ -185,11 +250,16 @@ async function desactivar(admin: SupabaseClient, b: Cuerpo, yo: string): Promise
   if (!data?.length) return fallo('no_encontrado', 404);
 
   const { error: e2 } = await admin.auth.admin.updateUserById(id, { ban_duration: BAN });
-  if (e2) return fallo('ban_fallo', 500, e2.message);
+  if (e2) {
+    // El perfil ya quedó inactivo: eso también es una acción hecha.
+    await registrar(admin, yo, 'desactivar_usuario', id, { ban: false });
+    return fallo('ban_fallo', 500, e2.message);
+  }
+  await registrar(admin, yo, 'desactivar_usuario', id);
   return json({ ok: true });
 }
 
-async function activar(admin: SupabaseClient, b: Cuerpo): Promise<Response> {
+async function activar(admin: SupabaseClient, b: Cuerpo, yo: string): Promise<Response> {
   const id = leerId(b['id']);
   if (!id) return fallo('datos_invalidos', 400);
 
@@ -199,7 +269,12 @@ async function activar(admin: SupabaseClient, b: Cuerpo): Promise<Response> {
   if (error) return fallo(error.code ?? 'activar_fallo', error.status ?? 500, error.message);
 
   const { data, error: e2 } = await admin.from('profiles').update({ active: true }).eq('id', id).select('id');
-  if (e2) return fallo('activar_fallo', 500, e2.message);
+  if (e2) {
+    // El ban ya se levantó: eso también es una acción hecha.
+    await registrar(admin, yo, 'activar_usuario', id, { perfil: false });
+    return fallo('activar_fallo', 500, e2.message);
+  }
   if (!data?.length) return fallo('no_encontrado', 404);
+  await registrar(admin, yo, 'activar_usuario', id);
   return json({ ok: true });
 }

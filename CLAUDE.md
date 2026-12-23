@@ -18,6 +18,7 @@ extracted from the scan itself. A 3D scanning service is also offered to propert
 - `npm run test:ci` — the same tests once, in `ChromeHeadlessCI` (headless, `--no-sandbox`, defined in
   [karma.conf.js](karma.conf.js)). Use this one from an agent shell: it exits.
 - `node scripts/verificar-i18n.mjs` — checks the translations (see i18n below).
+- `npm run test:funciones` — the Edge Function's tests, in Node (see the Supabase section).
 - Scaffolding: `ng generate component features/<area>/<name>` (project prefix is `app`).
 
 **After any change, run `ng build` and fix the errors before considering the task done.** There is no linter
@@ -34,8 +35,8 @@ configured, so the compiler is the main automated check; the production build al
   fake Supabase client), `layoutRooms()`, the date adapter, the formatting, the scanner panel's two save buttons and the
   lazy Supabase client.
 - Every push to `main` and every pull request runs
-  [.github/workflows/ci.yml](.github/workflows/ci.yml): the translation check, `ng build` and `npm run test:ci`, on
-  Node 24 (the version Vercel builds with).
+  [.github/workflows/ci.yml](.github/workflows/ci.yml): the translation check, `ng build`, `npm run test:ci` and
+  `npm run test:funciones`, on Node 24 (the version Vercel builds with).
 - CI does not deploy, and a failing run does not stop a deploy: deploying is Vercel's job (see Hosting).
 
 ## Architecture
@@ -251,6 +252,9 @@ A **deactivated** account is turned away with `auth.errors.deactivated`, whichev
     Auth and only the Edge Function updates both. Likewise it refuses any change to `provider_avatar_url`: only
     the Google sign-in trigger writes that column.
   - An admin can't change their own role or deactivate themselves (UI, Edge Function and trigger all refuse).
+- **Every admin action is recorded** in `auditoria_admin` (since 2026-12-23, see the Supabase section): who did it,
+  what, and to which user or listing. It holds the names of the fields changed, never a password or a personal
+  value. Only active admins read it, and nobody can change or delete it through the API.
 - Room dimensions come from the 3D scan and are entered by the Escáner; the total area is written back
   to `properties.area`. It is **derived, never typed in**, and the database enforces it (migrations
   `superficie_derivada_de_medidas` and `superficie_avisa_siempre`, 2026-12-22):
@@ -653,7 +657,8 @@ Project ref `tynndbmnxeuhqasyppnq`.
 
 URL and anon key are committed in [environment.ts](src/environments/environment.ts) / [environment.development.ts](src/environments/environment.development.ts) (the anon key is public by design; rely on Row Level Security for authorization). When changing tables, update both the DB and `database.types.ts`.
 
-Tables: `profiles`, `properties`, `property_media`, `property_dimensions`, `scan_requests`, `expediente_counters`.
+Tables: `profiles`, `properties`, `property_media`, `property_dimensions`, `scan_requests`, `expediente_counters`,
+`auditoria_admin`.
 Realtime publication (`supabase_realtime`): `properties`, `property_media`, `scan_requests` (migration
 `realtime_carte_vivante`). `property_dimensions` is left out on purpose: saving rooms always updates their
 property (the area trigger), which already fires an event. A table added there must have RLS with a `SELECT` policy,
@@ -695,7 +700,7 @@ Storage buckets: `property-photos`, `property-videos`, `floor-plans`, `avatars`.
     `is_admin()`, so with invoker rights the check would recurse forever.
 - **Trigger functions** (`generate_expediente`, `handle_new_user`, `protect_role_change`, `set_updated_at`, and
   in `private` `sincronizar_foto_google`, `proteger_columnas_propiedad`, `proteger_columnas_solicitud`,
-  `recalcular_superficie` and `proteger_superficie_medida`) have EXECUTE revoked from `anon`/`authenticated`. PostgreSQL doesn't check
+  `recalcular_superficie`, `proteger_superficie_medida` and `auditar_admin`) have EXECUTE revoked from `anon`/`authenticated`. PostgreSQL doesn't check
   EXECUTE when a trigger fires.
 - **A new function in `public`** gets EXECUTE for `anon` and `authenticated` by default. Revoke it unless the
   app really calls it by RPC. The app calls four:
@@ -776,17 +781,49 @@ Storage buckets: `property-photos`, `property-videos`, `floor-plans`, `avatars`.
   - Removing one's own photo brings the Google photo back ("Revenir à la photo Google").
   - `app-avatar` asks Google for twice the displayed size (the `=sNN-c` suffix), with `referrerpolicy=no-referrer`.
 
+**Audit log of admin actions** (`auditoria_admin`, migration `auditoria_admin`, 2026-12-23). Each row is who
+(`actor`), what (`accion`, `detalle`) and on whom or which listing (`objetivo`), with a timestamp (`creado`).
+- **Two writers, no overlap:**
+  - The `admin-usuarios` Edge Function inserts its own actions with `service_role` (below).
+  - The `private.auditar_admin()` trigger records what an admin changes with their own session: another user's
+    profile (`profiles_auditar_admin`: the role select in `/admin`, the photo from `user-dialog`) and who owns or
+    scans a listing (`properties_auditar_admin` on `owner_id`/`scanned_by`, which `asignar_escaner` writes).
+  - The trigger ignores `service_role` writes (no `auth.uid()`), an admin's own profile, non-admins and updates
+    that change nothing.
+- **What is stored.** `detalle.campos` names the fields changed. Only `role`, `active`, `owner_id` and
+  `scanned_by` also keep the old and new values (`{ de, a }`); names, phone, email and photo appear as `true`.
+- **Who reads and writes it.**
+  - Active admins may SELECT (policy plus the restrictive `auditoria_admin_solo_activos`).
+  - `authenticated` has no INSERT, UPDATE or DELETE, and `anon` has no privilege at all.
+  - `service_role` may only SELECT and INSERT, so even the Edge Function cannot rewrite history. Cleaning up rows
+    is done in SQL as the table owner.
+- **The app doesn't show it yet.** Read it in SQL, or add an admin view (types in `database.types.ts`).
+
 **Edge Function `admin-usuarios`** ([supabase/functions/admin-usuarios/index.ts](supabase/functions/admin-usuarios/index.ts)).
 Creating a user, changing their sign-in email or password, and banning need the `service_role` key, which must
 never reach the browser, so they run here. Angular calls it only through
 [usuarios.service.ts](src/app/features/admin/usuarios.service.ts) (`crear`/`actualizar`/`desactivar`/`activar`).
 - **The repo is the source of truth.** Deploy it with the Supabase MCP `deploy_edge_function` tool, with
   `verify_jwt: true`. `tsconfig.json` excludes `supabase/functions` (it is Deno code).
+- **Its tests run in Node** ([prueba.mjs](supabase/functions/admin-usuarios/prueba.mjs), `npm run test:funciones`,
+  and in CI). They bundle `index.ts` with esbuild, which `@angular/build` already brings, swap supabase-js for an
+  in-memory fake and check CORS, the permission checks and what is recorded. They touch no database.
 - **It trusts nothing from the client.** It validates the JWT against Auth and requires the caller to be an
   *active* `administrador`. It validates every field, and refuses an admin's own role change or deactivation.
+- **CORS answers only the app's origins** (since 2026-12-23): `rentaree.ca`, `www.rentaree.ca`, `rentaree.vercel.app`
+  and `http://localhost:<any port>`. It used to send `*`. The admin's JWT is the real protection; this only keeps
+  other sites from calling it from a browser. A new domain, or a Vercel preview that must manage users, goes into
+  `ORIGENES`.
+- **It records each action** in `auditoria_admin` once it is done (`crear_usuario`, `actualizar_usuario` with the
+  fields changed, `desactivar_usuario`, `activar_usuario`).
+  - A half-done action is recorded too: Auth changed but the profile failed (`perfil: false`), or the profile
+    deactivated but the ban failed (`ban: false`).
+  - If the insert fails, the action still answers ok and the error goes to the function's logs.
 - **New users** get `email_confirm: true` and a temporary password the admin passes on. The dialog generates one.
   There is no "forgot password" flow; an admin sets a new password from the user's profile, and the user can
   then change it at `/perfil`.
+  - An email invitation (the user sets their own password) and "mot de passe oublié" both need a custom SMTP
+    provider first. Supabase's built-in email only reaches the project team's addresses.
 - **Errors come back as `{ error: code, message }`.** `UsuariosService` turns them into `ErrorAdmin`, and
   `user-dialog` maps the code to an `admin.user.errors.*` key. Auth's own codes (`email_exists`,
   `weak_password`) pass through unchanged.

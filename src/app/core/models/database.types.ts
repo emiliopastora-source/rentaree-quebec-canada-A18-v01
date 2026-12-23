@@ -115,3 +115,28 @@ export interface ScanRequest {
   notes: string | null;
   created_at: string;
 }
+
+/** Acción registrada en auditoria_admin (migración auditoria_admin). */
+export type AccionAuditoria =
+  | 'crear_usuario'
+  | 'actualizar_usuario'
+  | 'desactivar_usuario'
+  | 'activar_usuario'
+  | 'editar_perfil'
+  | 'editar_propiedad';
+
+/**
+ * Registro de las acciones de administración. Solo lo leen los administradores
+ * activos; lo escriben la Edge Function admin-usuarios y un trigger de la base,
+ * nunca la app. detalle.campos lleva los nombres de los campos cambiados, y el
+ * valor anterior y el nuevo ({ de, a }) solo del rol, active, owner_id y
+ * scanned_by.
+ */
+export interface AuditoriaAdmin {
+  id: number;
+  creado: string;
+  actor: string;
+  accion: AccionAuditoria;
+  objetivo: string;
+  detalle: Record<string, unknown>;
+}
