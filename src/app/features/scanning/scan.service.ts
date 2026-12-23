@@ -73,7 +73,8 @@ export class ScanService {
   /**
    * Visita de escaneo de una propiedad, con el nombre del escáner asignado.
    * RLS: el propietario (requested_by) puede leerla; el nombre del escáner es
-   * legible gracias a la política profiles_select_assigned_scanner.
+   * legible porque profiles_select deja leer el perfil del escáner asignado a
+   * quien pidió la visita.
    */
   async getVisitForProperty(propertyId: string): Promise<ScanVisit | null> {
     const { data, error } = await this.sb

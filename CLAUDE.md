@@ -188,8 +188,14 @@ A **deactivated** account is turned away with `auth.errors.deactivated`, whichev
   - Anyone but an admin requests a visit only for a property they can edit, with no scanner, no date and status
     `solicitado`.
   - The assigned scanner may change the status, but not the property, the requester or the scanner.
-  - Before, a client could set any `scanner_id`, and `profiles_select_assigned_scanner` then let them read that
-    person's whole profile, phone and email included. Any listing's `owner_id` was enough.
+  - Before, a client could set any `scanner_id`, and the policy that lets a requester read their scanner's profile
+    then let them read that person's whole profile, phone and email included. Any listing's `owner_id` was enough.
+- **Who reads a profile** (`profiles_select`, migration `perfiles_sin_lectura_de_escaner`, 2026-12-23): its owner,
+  an admin, and whoever requested a visit, for the scanner assigned to it.
+  - Until 2026-12-23 every scanner could read every profile, emails and phones included. No screen needed it: the
+    scanner panel shows the listing's contact (`properties.contact_*`), not anyone's profile.
+  - A screen that needs someone else's name must get it another way (a column of the row it already reads, or an
+    RPC that returns only that), not by widening this policy.
 - **3D walkthrough URLs are allowlisted** (Matterport, Kuula, Polycam), in one place:
   `urlRecorrido()` in [recorridos.ts](src/app/core/util/recorridos.ts).
   - It accepts only `https:`, with no user or password, on a listed host or a subdomain of one.
@@ -696,6 +702,10 @@ Storage buckets: `property-photos`, `property-videos`, `floor-plans`, `avatars`.
   role. `anon` has neither: its policies (below) don't call them.
   - Policies reference a function by OID, so they survive a schema move. **Function bodies reference it by
     name**, so a new helper calls `private.x()` with the schema written out.
+  - **In a policy, write `(select auth.uid())` and `(select private.is_admin())`**, not the bare call (migration
+    `politicas_rls_initplan`, 2026-12-23). Postgres then evaluates them once per query instead of once per row.
+    A helper that takes a column, such as `private.can_edit_property(property_id)`, stays bare. Supabase's
+    performance advisor flags a bare `auth.uid()` as `auth_rls_initplan`.
   - The `SECURITY DEFINER` ones have to stay that way. `is_admin()` reads `profiles`, whose own policy calls
     `is_admin()`, so with invoker rights the check would recurse forever.
 - **Trigger functions** (`generate_expediente`, `handle_new_user`, `protect_role_change`, `set_updated_at`, and
