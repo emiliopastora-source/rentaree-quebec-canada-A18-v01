@@ -18,6 +18,7 @@ extracted from the scan itself. A 3D scanning service is also offered to propert
 - `npm run test:ci` — the same tests once, in `ChromeHeadlessCI` (headless, `--no-sandbox`, defined in
   [karma.conf.js](karma.conf.js)). Use this one from an agent shell: it exits.
 - `node scripts/verificar-i18n.mjs` — checks the translations (see i18n below).
+- `node scripts/esquema-base.mjs` — regenerates the baseline schema from production (see the Supabase section).
 - `npm run test:funciones` — the Edge Function's tests, in Node (see the Supabase section).
 - Scaffolding: `ng generate component features/<area>/<name>` (project prefix is `app`).
 
@@ -653,13 +654,46 @@ Project ref `tynndbmnxeuhqasyppnq`.
   `<version>_<name>.sql`, copied from `supabase_migrations.schema_migrations`.
   - A new one is applied with the MCP `apply_migration` tool, then saved there under the version the database gave
     it.
-  - They are not a full schema. The tables, their first policies and `handle_new_user` predate them, so they can't
-    rebuild the database from scratch. That needs a baseline from `supabase db dump`, which is still pending.
+  - They are not a full schema: the tables, their first policies and `handle_new_user` predate them. The baseline
+    below is what rebuilds the database.
   - **Dry-run a migration first.** Send it in one `execute_sql` call that ends in a `do` block which runs the
     tests and then raises an exception, so the whole call rolls back (see "Testing the policies in SQL" under
     Storage).
   - The connector asks the user to confirm SQL that changes the schema, and the confirmation expires after
     10 minutes.
+
+**Baseline schema** ([supabase/esquema/](supabase/esquema/), since 2026-12-23). It rebuilds the database's structure,
+not its data or its Auth settings.
+- **Three files:**
+  - `esquema.sql` is `supabase db dump` of `public` and `private`, post-processed by
+    [esquema-base.mjs](scripts/esquema-base.mjs).
+  - `plataforma.sql` holds what the dump leaves out because `storage` and `auth` belong to the platform: the four
+    buckets, the `storage.objects` policies and the app's two triggers on `auth` (`on_auth_user_created`,
+    `on_identity_foto_google`). It is kept by hand, and it can be applied twice.
+  - `huella.sql` gives one fingerprint per category (columns, functions, policies, triggers, grants…), to compare
+    two databases.
+- **It is a snapshot, not a migration.** Changes still go through `supabase/migrations/`. After one, run
+  `node scripts/esquema-base.mjs`, which needs the Supabase CLI logged in (`supabase login`). A migration that
+  touches the buckets, the Storage policies or the `auth` triggers also updates `plataforma.sql` by hand.
+- **The script fixes two things that keep the raw dump from restoring correctly:**
+  - It drops the `SET (pg_attver=…)` lines, a platform artefact that a standard Postgres refuses.
+  - It adds a general `REVOKE` before the grants. Supabase grants everything created in `public` to `anon`,
+    `authenticated` and `service_role` by default (the dump's `ALTER DEFAULT PRIVILEGES`), and `pg_dump` writes the
+    grants but not the revokes the migrations made. Restored without it, `anon` could read all of `properties`
+    (`contact_*` included), `auditoria_admin` and `expediente_counters`, and execute the write RPCs.
+- **Verified on 2026-12-23 against a local Supabase.** Every category of `huella.sql` matched production. A smoke test
+  passed too: the profile trigger, the Google photo, the expediente, RLS, Storage, and `anon` without the contact.
+  To repeat it:
+  - Run `supabase init` in a scratch folder and give it its own `project_id`. This repo has no `config.toml` on
+    purpose: `supabase start` would apply `supabase/migrations/`, which can't build a database on their own.
+  - Start it with `supabase start -x realtime,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor`.
+    Auth and Storage must run, because their own migrations create `auth.identities` and `storage.objects`.
+  - Apply both files with `docker exec -i supabase_db_<project_id> psql -U postgres -v ON_ERROR_STOP=1 --single-transaction < <file>`.
+  - Run `huella.sql` there and in production (MCP `execute_sql`) and compare. Then `supabase stop --no-backup`.
+- **What is not in SQL:**
+  - the Auth settings: Site URL, redirect allowlist, and the Google provider with its secret (see Hosting);
+  - the Edge Function and its secrets, deployed from `supabase/functions/`;
+  - the data, and the files in Storage.
 
 URL and anon key are committed in [environment.ts](src/environments/environment.ts) / [environment.development.ts](src/environments/environment.development.ts) (the anon key is public by design; rely on Row Level Security for authorization). When changing tables, update both the DB and `database.types.ts`.
 
