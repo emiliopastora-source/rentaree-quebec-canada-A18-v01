@@ -629,7 +629,8 @@
     "title": "Administración",
     "tabs": {
       "scans": "Escaneos",
-      "users": "Usuarios"
+      "users": "Usuarios",
+      "log": "Registro"
     },
     "scans": {
       "title": "Solicitudes de escaneo",
@@ -671,6 +672,47 @@
         "label": "Vista",
         "cards": "Tarjetas",
         "list": "Lista"
+      }
+    },
+    "log": {
+      "title": "Registro de acciones",
+      "lead": "Cada acción de un administrador sobre una cuenta o un anuncio: quién, qué y cuándo. Nadie puede modificarlo ni borrarlo.",
+      "when": "Fecha",
+      "action": "Acción",
+      "by": "Por",
+      "target": "Cuenta o anuncio",
+      "details": "Detalles",
+      "empty": "Todavía no hay acciones registradas.",
+      "shown": "{{shown}} de {{total}} acciones",
+      "more": "Ver más acciones",
+      "moreError": "No se pudo cargar el resto del registro. Comprueba tu conexión.",
+      "change": "{{campo}}: {{de}} → {{a}}",
+      "changeSr": "{{campo}}: de {{de}} a {{a}}",
+      "set": "{{campo}}: {{a}}",
+      "actions": {
+        "crear_usuario": "Cuenta creada",
+        "actualizar_usuario": "Cuenta modificada",
+        "desactivar_usuario": "Cuenta desactivada",
+        "activar_usuario": "Cuenta reactivada",
+        "editar_perfil": "Perfil modificado",
+        "editar_propiedad": "Anuncio reasignado"
+      },
+      "fields": {
+        "role": "Rol",
+        "active": "Acceso",
+        "owner_id": "Propietario",
+        "scanned_by": "Escáner",
+        "first_name": "Nombre",
+        "last_name": "Apellido",
+        "phone": "Teléfono",
+        "language": "Idioma",
+        "email": "Correo",
+        "password": "Contraseña",
+        "avatar_path": "Foto"
+      },
+      "warn": {
+        "profile": "Perfil sin actualizar",
+        "ban": "Falló el bloqueo del inicio de sesión"
       }
     },
     "errors": {

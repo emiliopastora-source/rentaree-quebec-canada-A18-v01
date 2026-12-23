@@ -629,7 +629,8 @@
     "title": "Administration",
     "tabs": {
       "scans": "Scans",
-      "users": "Users"
+      "users": "Users",
+      "log": "Activity log"
     },
     "scans": {
       "title": "Scan requests",
@@ -671,6 +672,47 @@
         "label": "View",
         "cards": "Cards",
         "list": "List"
+      }
+    },
+    "log": {
+      "title": "Admin activity log",
+      "lead": "Every action an administrator takes on an account or a listing: who, what and when. Nobody can change or delete it.",
+      "when": "Date",
+      "action": "Action",
+      "by": "By",
+      "target": "Account or listing",
+      "details": "Details",
+      "empty": "No actions recorded yet.",
+      "shown": "{{shown}} of {{total}} actions",
+      "more": "Show more actions",
+      "moreError": "The rest of the log could not be loaded. Check your connection.",
+      "change": "{{campo}}: {{de}} → {{a}}",
+      "changeSr": "{{campo}}: from {{de}} to {{a}}",
+      "set": "{{campo}}: {{a}}",
+      "actions": {
+        "crear_usuario": "Account created",
+        "actualizar_usuario": "Account updated",
+        "desactivar_usuario": "Account deactivated",
+        "activar_usuario": "Account reactivated",
+        "editar_perfil": "Profile updated",
+        "editar_propiedad": "Listing reassigned"
+      },
+      "fields": {
+        "role": "Role",
+        "active": "Access",
+        "owner_id": "Owner",
+        "scanned_by": "Scanner",
+        "first_name": "First name",
+        "last_name": "Last name",
+        "phone": "Phone",
+        "language": "Language",
+        "email": "Email",
+        "password": "Password",
+        "avatar_path": "Photo"
+      },
+      "warn": {
+        "profile": "Profile not updated",
+        "ban": "Sign-in block failed"
       }
     },
     "errors": {

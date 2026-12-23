@@ -33,8 +33,8 @@ configured, so the compiler is the main automated check; the production build al
 **Tests and CI (since 2026-12-22).**
 - The specs cover the pure helpers and the rules that are easy to break unnoticed: `rutaVolver()`, the guards, the
   tour allowlist, `saveDimensions()`/`saveTours()`/`assignScanner()` and `PropertyService.buscar()`/`nearby()` (against a
-  fake Supabase client), `layoutRooms()`, the date adapter, the formatting, the scanner panel's two save buttons and the
-  lazy Supabase client.
+  fake Supabase client), `layoutRooms()`, the date adapter, the formatting, the scanner panel's two save buttons, the
+  admin's audit log (how each row is named and translated, "Voir plus", a failed load) and the lazy Supabase client.
 - Every push to `main` and every pull request runs
   [.github/workflows/ci.yml](.github/workflows/ci.yml): the translation check, `ng build`, `npm run test:ci` and
   `npm run test:funciones`, on Node 24 (the version Vercel builds with).
@@ -135,7 +135,8 @@ for>`, and the contact and "Se connecter" links do the same. The auth screen the
   `imagenes.ts` (re-encoding before upload, see Storage).
 - **Supabase errors (`PostgrestError`, `StorageError`) are plain objects, not `Error` instances** — an `instanceof Error` check drops them silently. Services `throw error` as-is; components' `catch` blocks read the text with `errorMessage(e, fallback)` from [errors.ts](src/app/core/util/errors.ts) and put it in `errorText`.
 
-**Features:** `landing/`, `auth/`, `live-map/` (the Carte vivante at `/mapa`, see below), `properties/` (`listado` list+map+split, `property-form`, `property-detail` with the Three.js floor model; `shared/property-media.ts` holds the photo/tour/measured-room helpers both lists use), `scanning/` (scanner panel), `admin/` (scanner assignment, `schedule-dialog`, user management: `user-dialog` + `usuarios.service.ts`),
+**Features:** `landing/`, `auth/`, `live-map/` (the Carte vivante at `/mapa`, see below), `properties/` (`listado` list+map+split, `property-form`, `property-detail` with the Three.js floor model; `shared/property-media.ts` holds the photo/tour/measured-room helpers both lists use), `scanning/` (scanner panel), `admin/` (scanner assignment, `schedule-dialog`, user management: `user-dialog` + `usuarios.service.ts`, the audit
+log: `registro.component.ts` + `registro.service.ts`),
 `profile/` (`/perfil`, each user's own profile: `profile.component.ts` + `perfil.service.ts`, see below).
 
 **Map and geocoding are deliberately key-free**, and each choice carries a constraint:
@@ -841,7 +842,7 @@ Storage buckets: `property-photos`, `property-videos`, `floor-plans`, `avatars`.
   - `authenticated` has no INSERT, UPDATE or DELETE, and `anon` has no privilege at all.
   - `service_role` may only SELECT and INSERT, so even the Edge Function cannot rewrite history. Cleaning up rows
     is done in SQL as the table owner.
-- **The app doesn't show it yet.** Read it in SQL, or add an admin view (types in `database.types.ts`).
+- **Admins read it in `/admin`, in the "Journal" tab** (since 2026-12-23, see the Admin section of the redesign).
 
 **Edge Function `admin-usuarios`** ([supabase/functions/admin-usuarios/index.ts](supabase/functions/admin-usuarios/index.ts)).
 Creating a user, changing their sign-in email or password, and banning need the `service_role` key, which must
@@ -995,6 +996,17 @@ screen became:
       - If the photo fails after the account is saved, nothing is rolled back. The dialog closes with
         `creadoSinFoto`/`guardadoSinFoto`, and `/admin` shows an error snackbar.
     - Inactive scanners stay in the assignment select as disabled options, because they may still hold visits.
+  - **Journal (2026-12-23):** the third tab shows `auditoria_admin`, the newest first
+    ([registro.component.ts](src/app/features/admin/registro.component.ts)).
+    - Columns: date, action, who did it, the account or listing it concerns (a listing links to its page), and the
+      details: each field changed, with the old and new value where one is stored ("Rôle : Client → Technicien").
+      Partial actions recorded by the Edge Function show an error chip (`perfil: false`, `ban: false`).
+    - Names come from the profiles `/admin` already loaded; listings are fetched for the rows that cite one. An id
+      with no profile shows its first 8 characters.
+    - 50 rows at a time (`PAGINA_REGISTRO`), paged by `id` rather than by offset, so an action recorded while
+      reading never repeats a row. "Voir plus" moves the focus to the first new row's date.
+    - The tab content is created when it is opened (`matTabContent`), so each visit reads the log again.
+    - A failed load says so in the `role=status` line, with "Réessayer"; it is never shown as an empty log.
 - **Carte vivante (2026-11-29):** a new post-login landing at `/mapa` (see the visual system). The header gained
   its "Carte vivante" link.
 - **Mon profil (2026-11-29):** `/perfil`, reached from the header's account menu.

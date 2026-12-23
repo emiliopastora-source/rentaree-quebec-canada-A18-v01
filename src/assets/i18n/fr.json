@@ -629,7 +629,8 @@
     "title": "Administration",
     "tabs": {
       "scans": "Numérisations",
-      "users": "Utilisateurs"
+      "users": "Utilisateurs",
+      "log": "Journal"
     },
     "scans": {
       "title": "Demandes de numérisation",
@@ -671,6 +672,47 @@
         "label": "Affichage",
         "cards": "Vignettes",
         "list": "Liste"
+      }
+    },
+    "log": {
+      "title": "Journal des actions",
+      "lead": "Chaque action d'un administrateur sur un compte ou une annonce : qui, quoi et quand. Personne ne peut le modifier ni l'effacer.",
+      "when": "Date",
+      "action": "Action",
+      "by": "Par",
+      "target": "Compte ou annonce",
+      "details": "Détails",
+      "empty": "Aucune action enregistrée pour l'instant.",
+      "shown": "{{shown}} sur {{total}} actions",
+      "more": "Voir plus d'actions",
+      "moreError": "Impossible de charger la suite du journal. Vérifiez votre connexion.",
+      "change": "{{campo}} : {{de}} → {{a}}",
+      "changeSr": "{{campo}} : de {{de}} à {{a}}",
+      "set": "{{campo}} : {{a}}",
+      "actions": {
+        "crear_usuario": "Compte créé",
+        "actualizar_usuario": "Compte modifié",
+        "desactivar_usuario": "Compte désactivé",
+        "activar_usuario": "Compte réactivé",
+        "editar_perfil": "Profil modifié",
+        "editar_propiedad": "Annonce réassignée"
+      },
+      "fields": {
+        "role": "Rôle",
+        "active": "Accès",
+        "owner_id": "Propriétaire",
+        "scanned_by": "Technicien",
+        "first_name": "Prénom",
+        "last_name": "Nom",
+        "phone": "Téléphone",
+        "language": "Langue",
+        "email": "Courriel",
+        "password": "Mot de passe",
+        "avatar_path": "Photo"
+      },
+      "warn": {
+        "profile": "Profil non mis à jour",
+        "ban": "Blocage de la connexion échoué"
       }
     },
     "errors": {

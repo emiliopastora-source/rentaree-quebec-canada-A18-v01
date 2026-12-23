@@ -21,6 +21,7 @@ import { buildAddress, formatDateTime } from '../../core/util/format';
 import { errorMessage } from '../../core/util/errors';
 import { ScheduleDialogComponent, ScheduleDialogData, ScheduleDialogResult } from './schedule-dialog.component';
 import { ModoUsuario, UserDialogComponent, UserDialogData, UserDialogResult } from './user-dialog.component';
+import { RegistroAdminComponent } from './registro.component';
 
 const ROLES: UserRole[] = ['cliente', 'escaner', 'administrador'];
 
@@ -41,7 +42,7 @@ const ACUSES: Record<UserDialogResult, string> = {
 @Component({
   selector: 'app-admin',
   imports: [
-    RouterLink, TranslocoDirective, AppHeaderComponent, AvatarComponent,
+    RouterLink, TranslocoDirective, AppHeaderComponent, AvatarComponent, RegistroAdminComponent,
     MatButtonModule, MatButtonToggleModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatTableModule, MatTabsModule,
   ],
   template: `
@@ -354,6 +355,14 @@ const ACUSES: Record<UserDialogResult, string> = {
             </section>
           </ng-template>
         </mat-tab>
+
+        <mat-tab>
+          <ng-template mat-tab-label>{{ t('admin.tabs.log') }}</ng-template>
+          <!-- Se crea al abrir la pestaña y se destruye al dejarla: cada visita lee el registro de nuevo. -->
+          <ng-template matTabContent>
+            <app-registro-admin [perfiles]="profiles()" [yo]="auth.profile()?.id ?? null" />
+          </ng-template>
+        </mat-tab>
       </mat-tab-group>
     </main>
     </ng-container>
@@ -463,7 +472,7 @@ export class AdminComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly snack = inject(MatSnackBar);
   private readonly i18n = inject(TranslocoService);
-  private readonly auth = inject(AuthService);
+  protected readonly auth = inject(AuthService);
 
   readonly roles = ROLES;
   readonly scanCols = ['property', 'status', 'scanner', 'schedule'];
