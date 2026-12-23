@@ -466,7 +466,7 @@ export class PropertyFormComponent implements OnInit, ConCambiosSinGuardar {
         latitude: p.latitude,
         longitude: p.longitude,
       });
-      // La superficie medida la escribe ScanService.saveDimensions(): el dueño no la pisa.
+      // La superficie medida es la suma de las piezas (la mantiene la base): el dueño no la pisa.
       const medida = p.property_dimensions.length > 0;
       this.areaMedida.set(medida);
       if (medida) this.form.get('area')?.disable();

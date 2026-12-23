@@ -102,34 +102,19 @@ export class ScanService {
   }
 
   /**
-   * Guarda TODOS los recorridos 3D de una propiedad (delete-then-insert): el
-   * conjunto entrante reemplaza al almacenado. `urls` es la lista completa,
-   * en el orden deseado; una lista vacía deja la propiedad sin recorridos.
+   * Guarda TODOS los recorridos 3D de una propiedad: la lista completa, en
+   * orden, reemplaza a la guardada; una lista vacía la deja sin recorridos.
+   * Es una sola transacción en la base (RPC guardar_recorridos): si algo falla,
+   * los recorridos anteriores siguen ahí.
    */
   async saveTours(propertyId: string, urls: string[]): Promise<void> {
-    // Antes de borrar nada: una URL no permitida no llega a la base.
+    // Una URL no permitida ni se envía. La base también la rechaza (restricción
+    // property_media_recorrido_permitido), pero con un mensaje técnico.
     const clean = urls.map((u) => u.trim()).filter(Boolean);
     if (clean.some((u) => !urlRecorrido(u))) throw new Error('URL de recorrido no permitida');
 
-    // Si el borrado falla, no se inserta: se duplicarían los recorridos.
-    const { error: errBorrado } = await this.sb
-      .from('property_media')
-      .delete()
-      .eq('property_id', propertyId)
-      .eq('media_type', 'tour_3d');
-    if (errBorrado) throw errBorrado;
-
-    if (clean.length) {
-      const { error } = await this.sb.from('property_media').insert(
-        clean.map((embed_url, i) => ({
-          property_id: propertyId,
-          media_type: 'tour_3d' as const,
-          embed_url,
-          sort_order: i,
-        })),
-      );
-      if (error) throw error;
-    }
+    const { error } = await this.sb.rpc('guardar_recorridos', { p_propiedad: propertyId, p_urls: clean });
+    if (error) throw error;
   }
 
   async listDimensions(propertyId: string): Promise<PropertyDimension[]> {
@@ -141,31 +126,15 @@ export class ScanService {
     return (data ?? []) as PropertyDimension[];
   }
 
-  /** Reemplaza las dimensiones de la propiedad y actualiza la superficie total. */
+  /**
+   * Reemplaza las piezas medidas de la propiedad: la lista completa sustituye a
+   * la guardada, en una sola transacción (RPC guardar_medidas). Una pieza sin
+   * nombre no se guarda. La superficie total (properties.area) no se envía: la
+   * base la recalcula como la suma de las piezas, en m².
+   */
   async saveDimensions(propertyId: string, rows: DimensionInput[]): Promise<void> {
-    const { error: delErr } = await this.sb
-      .from('property_dimensions')
-      .delete()
-      .eq('property_id', propertyId);
-    if (delErr) throw delErr;
-
-    const clean = rows.filter((r) => r.room_name.trim() !== '');
-    if (clean.length) {
-      const { error } = await this.sb
-        .from('property_dimensions')
-        .insert(clean.map((r) => ({ ...r, property_id: propertyId })));
-      if (error) throw error;
-    }
-
-    // Superficie total = suma de los ambientes (la que se muestra en la tarjeta).
-    const total = clean.reduce((sum, r) => sum + (r.area ?? 0), 0);
-    if (total > 0) {
-      const { error } = await this.sb
-        .from('properties')
-        .update({ area: Number(total.toFixed(2)), area_unit: 'm2' })
-        .eq('id', propertyId);
-      if (error) throw error;
-    }
+    const { error } = await this.sb.rpc('guardar_medidas', { p_propiedad: propertyId, p_piezas: rows });
+    if (error) throw error;
   }
 
   // --- Solo administrador ---
@@ -184,22 +153,14 @@ export class ScanService {
     if (error) throw error;
   }
 
-  /** Asigna un escáner a la solicitud y a la propiedad (para que pueda editarla). */
-  async assignScanner(
-    requestId: string,
-    propertyId: string,
-    scannerId: string | null,
-  ): Promise<void> {
-    const { error: e1 } = await this.sb
-      .from('scan_requests')
-      .update({ scanner_id: scannerId, status: scannerId ? 'agendado' : 'solicitado' })
-      .eq('id', requestId);
-    if (e1) throw e1;
-
-    const { error: e2 } = await this.sb
-      .from('properties')
-      .update({ scanned_by: scannerId })
-      .eq('id', propertyId);
-    if (e2) throw e2;
+  /**
+   * Asigna el escáner de una visita, o lo quita con null (RPC asignar_escaner).
+   * La base mueve juntos, en una transacción, scan_requests.scanner_id y
+   * properties.scanned_by: esa columna es la que le da permiso sobre la
+   * propiedad. Solo un administrador puede, y solo a un escáner activo.
+   */
+  async assignScanner(requestId: string, scannerId: string | null): Promise<void> {
+    const { error } = await this.sb.rpc('asignar_escaner', { p_solicitud: requestId, p_escaner: scannerId });
+    if (error) throw error;
   }
 }

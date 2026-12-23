@@ -541,13 +541,13 @@ export class AdminComponent implements OnInit {
   }
 
   /**
-   * Guarda al instante. assignScanner() escribe a la vez scan_requests.scanner_id
-   * y properties.scanned_by: esa columna es la que da permiso de edición al
-   * escáner vía RLS, así que las dos se mueven juntas.
+   * Guarda al instante. assignScanner() escribe a la vez, en una transacción,
+   * scan_requests.scanner_id y properties.scanned_by: esa columna es la que da
+   * permiso de edición al escáner vía RLS, así que las dos se mueven juntas.
    */
   async assign(r: ScanRequestFull, ev: MatSelectChange): Promise<void> {
     try {
-      await this.svc.assignScanner(r.id, r.property_id, (ev.value as string) || null);
+      await this.svc.assignScanner(r.id, (ev.value as string) || null);
       this.requests.set(await this.svc.listRequests());
       this.ack('admin.saved.assign');
     } catch (e) {

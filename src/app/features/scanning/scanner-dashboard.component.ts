@@ -735,7 +735,7 @@ export class ScannerDashboardComponent implements OnInit {
     this.guardando.set(terminar ? 'terminar' : 'seguir');
     try {
       // Todos los recorridos (los guardados/añadidos + el que quede en el campo).
-      // saveTours() es delete-then-insert: hay que mandar el conjunto completo.
+      // saveTours() reemplaza el conjunto guardado: hay que mandarlo completo.
       const urls = [...this.tours().map((t) => t.embed_url), this.tourCtrl.value]
         .map((u) => u.trim())
         .filter(Boolean);
@@ -760,7 +760,7 @@ export class ScannerDashboardComponent implements OnInit {
         this.photos.set(await this.props.listPhotos(r.property_id));
       }
 
-      // También delete-then-insert; recalcula properties.area como la suma.
+      // También reemplaza el conjunto; la base recalcula properties.area como la suma.
       await this.svc.saveDimensions(r.property_id, this.dims());
       if (terminar) await this.svc.updateStatus(r.id, 'completado');
 
